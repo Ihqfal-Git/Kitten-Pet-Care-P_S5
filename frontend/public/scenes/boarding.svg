@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-labelledby="boardingTitle boardingDesc">
+  <title id="boardingTitle">Penitipan kucing harian</title>
+  <desc id="boardingDesc">Ilustrasi kucing berwarna krem tidur nyaman di dalam kandang penitipan yang bersih dan hangat.</desc>
+  <defs>
+    <linearGradient id="bSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBD9C6"/>
+      <stop offset="0.55" stop-color="#FDEBDD"/>
+      <stop offset="1" stop-color="#FFF8F3"/>
+    </linearGradient>
+    <linearGradient id="bArch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B1220"/>
+      <stop offset="1" stop-color="#5A2740"/>
+    </linearGradient>
+    <linearGradient id="bFloor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4D6E2"/>
+      <stop offset="1" stop-color="#FBE6EE"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Latar -->
+  <rect width="800" height="520" fill="#FBEFF4"/>
+  <circle cx="700" cy="70" r="150" fill="#FCE0EC"/>
+  <circle cx="70" cy="480" r="160" fill="#FDEBDD"/>
+  <rect x="0" y="402" width="800" height="118" fill="url(#bFloor)"/>
+  <line x1="0" y1="402" x2="800" y2="402" stroke="#DBA8BF" stroke-width="4"/>
+
+  <!-- Jendela -->
+  <rect x="60" y="70" width="196" height="208" rx="20" fill="#FFF8F3" stroke="#2B1220" stroke-width="6"/>
+  <rect x="78" y="88" width="160" height="172" rx="10" fill="url(#bSky)"/>
+  <circle cx="196" cy="126" r="22" fill="#FDE68A"/>
+  <g fill="#FFFFFF" opacity="0.85">
+    <ellipse cx="126" cy="142" rx="26" ry="12"/>
+    <ellipse cx="148" cy="134" rx="18" ry="11"/>
+  </g>
+  <line x1="158" y1="88" x2="158" y2="260" stroke="#2B1220" stroke-width="4"/>
+  <line x1="78" y1="174" x2="238" y2="174" stroke="#2B1220" stroke-width="4"/>
+
+  <!-- Tirai -->
+  <line x1="36" y1="58" x2="282" y2="58" stroke="#2B1220" stroke-width="7" stroke-linecap="round"/>
+  <path d="M46 62 C44 130 58 210 40 296 L92 296 C80 220 86 140 82 62 Z" fill="#F9A8D4" stroke="#2B1220" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M272 62 C274 130 262 214 282 296 L232 296 C242 220 236 140 238 62 Z" fill="#F9A8D4" stroke="#2B1220" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M60 96 C58 160 66 224 56 282" fill="none" stroke="#DB6FA9" stroke-width="4" stroke-linecap="round"/>
+  <path d="M258 96 C260 160 254 224 264 282" fill="none" stroke="#DB6FA9" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Hiasan dinding -->
+  <g transform="rotate(-4 306 126)">
+    <rect x="274" y="86" width="64" height="80" rx="12" fill="#FFF8F3" stroke="#2B1220" stroke-width="5"/>
+    <ellipse cx="306" cy="134" rx="12" ry="10" fill="#E6007E"/>
+    <circle cx="292" cy="118" r="5" fill="#E6007E"/>
+    <circle cx="301" cy="112" r="5" fill="#E6007E"/>
+    <circle cx="311" cy="112" r="5" fill="#E6007E"/>
+    <circle cx="320" cy="118" r="5" fill="#E6007E"/>
+  </g>
+  <g fill="#F472B6" opacity="0.7">
+    <circle cx="642" cy="150" r="5"/>
+    <circle cx="660" cy="128" r="4"/>
+    <circle cx="622" cy="126" r="3.5"/>
+  </g>
+
+  <!-- Bayangan kandang -->
+  <ellipse cx="452" cy="430" rx="178" ry="18" fill="#2B1220" opacity="0.12"/>
+
+  <!-- Kandang penitipan -->
+  <rect x="312" y="148" width="280" height="272" rx="36" fill="#F7D3C0" stroke="#2B1220" stroke-width="6"/>
+  <rect x="330" y="166" width="244" height="236" rx="24" fill="#FBE5D7" stroke="#2B1220" stroke-width="4"/>
+
+  <!-- Papan nama -->
+  <rect x="414" y="174" width="76" height="30" rx="15" fill="#FFF8F3" stroke="#2B1220" stroke-width="4"/>
+  <ellipse cx="452" cy="192" rx="7" ry="5.5" fill="#E6007E"/>
+  <circle cx="443" cy="183" r="3" fill="#E6007E"/>
+  <circle cx="449" cy="180" r="3" fill="#E6007E"/>
+  <circle cx="455" cy="180" r="3" fill="#E6007E"/>
+  <circle cx="461" cy="183" r="3" fill="#E6007E"/>
+
+  <!-- Pintu lengkung -->
+  <path d="M382 402 L382 300 A70 70 0 0 1 522 300 L522 402 Z" fill="url(#bArch)" stroke="#2B1220" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="452" cy="258" r="26" fill="#FDE68A" opacity="0.28"/>
+  <circle cx="452" cy="258" r="10" fill="#FDE68A"/>
+
+  <!-- Bantal -->
+  <ellipse cx="452" cy="398" rx="58" ry="14" fill="#F9A8D4" stroke="#2B1220" stroke-width="4"/>
+
+  <!-- Kucing tidur -->
+  <g>
+    <path d="M486 384 C526 384 536 350 514 344" fill="none" stroke="#2B1220" stroke-width="15" stroke-linecap="round"/>
+    <path d="M486 384 C526 384 536 350 514 344" fill="none" stroke="#F6B87E" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="456" cy="364" rx="54" ry="32" fill="#F6B87E" stroke="#2B1220" stroke-width="5"/>
+    <path d="M448 338 C456 344 456 352 452 358 M470 334 C476 342 474 350 470 356 M488 340 C492 346 490 352 486 356" fill="none" stroke="#D8894B" stroke-width="4" stroke-linecap="round"/>
+    <path d="M396 350 L400 322 L418 338 Z" fill="#F6B87E" stroke="#2B1220" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M428 336 L446 322 L450 350 Z" fill="#F6B87E" stroke="#2B1220" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="420" cy="358" r="27" fill="#F9C38E" stroke="#2B1220" stroke-width="5"/>
+    <path d="M398 344 L402 330 L412 340" fill="#F9A8D4" stroke="none"/>
+    <path d="M432 340 L442 330 L442 344" fill="#F9A8D4" stroke="none"/>
+    <path d="M407 358 C410 354 414 354 417 358 M425 358 C428 354 432 354 435 358" fill="none" stroke="#2B1220" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M418 366 L422 369 L426 366" fill="none" stroke="#2B1220" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M386 364 L398 366 M388 372 L399 371 M440 366 L454 364 M440 371 L454 372" stroke="#2B1220" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Lampu lantai -->
+  <ellipse cx="668" cy="436" rx="38" ry="10" fill="#2B1220"/>
+  <line x1="668" y1="432" x2="668" y2="238" stroke="#2B1220" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="668" cy="320" rx="52" ry="52" fill="#FDE68A" opacity="0.22"/>
+  <path d="M634 160 L702 160 L724 236 L612 236 Z" fill="#F9A8D4" stroke="#2B1220" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M648 172 C654 190 652 212 648 226 M668 172 C668 192 668 212 668 226 M688 172 C682 190 684 212 688 226" fill="none" stroke="#DB6FA9" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Tanaman -->
+  <g>
+    <path d="M760 360 C742 318 722 302 706 292" fill="none" stroke="#2B1220" stroke-width="5" stroke-linecap="round"/>
+    <path d="M760 360 C778 316 796 302 810 296" fill="none" stroke="#2B1220" stroke-width="5" stroke-linecap="round"/>
+    <path d="M760 360 C746 326 752 292 762 264" fill="none" stroke="#2B1220" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="702" cy="288" rx="24" ry="13" transform="rotate(-32 702 288)" fill="#86B89A" stroke="#2B1220" stroke-width="5"/>
+    <ellipse cx="786" cy="292" rx="24" ry="13" transform="rotate(34 786 292)" fill="#86B89A" stroke="#2B1220" stroke-width="5"/>
+    <ellipse cx="762" cy="254" rx="15" ry="26" fill="#4E8B6B" stroke="#2B1220" stroke-width="5"/>
+    <path d="M742 360 L782 360 L774 412 L750 412 Z" fill="#F472B6" stroke="#2B1220" stroke-width="5" stroke-linejoin="round"/>
+    <line x1="744" y1="374" x2="780" y2="374" stroke="#2B1220" stroke-width="4"/>
+  </g>
+
+  <!-- Karpet -->
+  <ellipse cx="446" cy="448" rx="212" ry="30" fill="#FBCFE8" stroke="#2B1220" stroke-width="5"/>
+  <ellipse cx="446" cy="448" rx="156" ry="19" fill="none" stroke="#F472B6" stroke-width="4" stroke-dasharray="14 12"/>
+
+  <!-- Mangkuk makan -->
+  <g>
+    <ellipse cx="238" cy="430" rx="30" ry="11" fill="#FFF8F3" stroke="#2B1220" stroke-width="4"/>
+    <path d="M212 430 C214 450 262 450 264 430 Z" fill="#FFFFFF" stroke="#2B1220" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="230" cy="428" r="4.5" fill="#D8894B"/>
+    <circle cx="240" cy="426" r="4.5" fill="#D8894B"/>
+    <circle cx="248" cy="430" r="4.5" fill="#D8894B"/>
+    <ellipse cx="288" cy="436" rx="25" ry="9" fill="#E0F2FE" stroke="#2B1220" stroke-width="4"/>
+    <path d="M266 436 C268 453 306 453 310 436 Z" fill="#FFFFFF" stroke="#2B1220" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Bola benang -->
+  <g>
+    <circle cx="164" cy="452" r="22" fill="#F472B6" stroke="#2B1220" stroke-width="5"/>
+    <path d="M150 438 C164 448 172 460 176 472 M146 456 C160 456 174 450 184 442 M154 468 C162 460 172 446 178 434" fill="none" stroke="#2B1220" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M184 464 C206 464 214 474 226 472" fill="none" stroke="#2B1220" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
