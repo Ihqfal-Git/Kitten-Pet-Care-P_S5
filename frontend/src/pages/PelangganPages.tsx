@@ -63,7 +63,7 @@ export function PelangganDashboardPage() {
           <span>
             Tiket Antrean Aktif: <strong>{tiketAktif.nomor_antrean}</strong> ({tiketAktif.nama_hewan} - {tiketAktif.nama_layanan})
           </span>
-          <Link to="/antrean-live" style={{ fontWeight: 700 }}>
+          <Link to="/pelanggan/antrean" style={{ fontWeight: 700 }}>
             Pantau Antrean Live
           </Link>
         </div>

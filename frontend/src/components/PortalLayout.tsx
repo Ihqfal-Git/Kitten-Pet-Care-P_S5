@@ -168,7 +168,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
     { to: '/pelanggan/hewan', label: 'Data Kucing' },
     { to: '/pelanggan/reservasi', label: 'Booking Jadwal' },
     { to: '/pelanggan/riwayat', label: 'Riwayat & Struk' },
-    { to: '/antrean-live', label: 'Antrean Live' },
+    { to: '/pelanggan/antrean', label: 'Antrean Live' },
   ];
 
   const adminLinks = [
@@ -183,7 +183,7 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const dokterLinks = [
     { to: '/admin/dashboard', label: 'Dasbor Staf' },
     { to: '/admin/dokter', label: 'Poli drh. Marzha' },
-    { to: '/antrean-live', label: 'Antrean Live' },
+    { to: '/admin/antrean-live', label: 'Antrean Live' },
   ];
 
   const links =

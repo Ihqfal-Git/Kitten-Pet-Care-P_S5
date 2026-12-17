@@ -18,6 +18,7 @@ import {
   PelangganHewanPage,
   PelangganRiwayatPage,
 } from './pages/PelangganPages';
+import { AntreanLivePortalPage } from './pages/AntreanLivePortalPage';
 import { AntreanLivePage, AuthPage, BerandaPage, KatalogPage, KontakPage, LayananPage } from './pages/PublicPages';
 import { UserRole } from './types';
 
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/pelanggan/reservasi" element={<RequireRole role="pelanggan"><PelangganBookingPage /></RequireRole>} />
           <Route path="/pelanggan/reservasi/:id/bayar" element={<RequireRole role="pelanggan"><PelangganBayarPage /></RequireRole>} />
           <Route path="/pelanggan/riwayat" element={<RequireRole role="pelanggan"><PelangganRiwayatPage /></RequireRole>} />
+          <Route path="/pelanggan/antrean" element={<RequireRole role="pelanggan"><AntreanLivePortalPage /></RequireRole>} />
 
           {/* Portal Admin & Kasir (WF-10 s.d. WF-12, WF-14 s.d. WF-16) */}
           <Route path="/admin/dashboard" element={<RequireRole role={['admin_kasir', 'dokter']}><AdminDashboardPage /></RequireRole>} />
@@ -65,6 +67,7 @@ export default function App() {
 
           {/* Portal Dokter / drh. Marzha (WF-13) */}
           <Route path="/admin/dokter" element={<RequireRole role="dokter"><AdminDokterPage /></RequireRole>} />
+          <Route path="/admin/antrean-live" element={<RequireRole role="dokter"><AntreanLivePortalPage /></RequireRole>} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

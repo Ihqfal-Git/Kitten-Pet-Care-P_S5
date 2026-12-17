@@ -1,10 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Clock, MapPin, Phone, Search } from 'lucide-react';
-import { io } from 'socket.io-client';
+import { AntreanLiveBoard, useAntreanLive } from '../components/AntreanLiveBoard';
 import { SiteFooter } from '../components/SiteFooter';
 import { useAuth } from '../context/AuthContext';
-import { AntreanItem, KategoriItem, LayananItem, ProdukItem } from '../types';
+import { KategoriItem, LayananItem, ProdukItem } from '../types';
 
 export { BerandaPage } from './BerandaPage';
 
@@ -280,39 +280,7 @@ export function KatalogPage() {
 
 // Halaman Khusus: Papan Antrean Live Mobile Web (/antrean-live)
 export function AntreanLivePage() {
-  const [medis, setMedis] = useState<AntreanItem[]>([]);
-  const [grooming, setGrooming] = useState<AntreanItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const loadAntrean = async () => {
-    try {
-      const res = await fetch('/api/antrean/live');
-      if (!res.ok) return;
-      const data = await res.json();
-      setMedis(data.medis || []);
-      setGrooming(data.grooming || []);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadAntrean();
-    const socket = io('/', { transports: ['websocket', 'polling'] });
-    socket.on('antrean:updated', loadAntrean);
-    const interval = setInterval(loadAntrean, 10000);
-    return () => {
-      clearInterval(interval);
-      socket.disconnect();
-    };
-  }, []);
-
-  const aktifMedis =
-    medis.find((a) => a.status_antrean === 'Sedang Dilayani' || a.status_antrean === 'Dipanggil')
-      ?.nomor_antrean || 'DR-00';
-  const aktifGrooming =
-    grooming.find((a) => a.status_antrean === 'Sedang Dilayani' || a.status_antrean === 'Dipanggil')
-      ?.nomor_antrean || 'GR-00';
+  const live = useAntreanLive();
 
   return (
     <div className="public-page">
@@ -320,25 +288,7 @@ export function AntreanLivePage() {
 
       <section className="band-white">
         <div className="section-inner">
-          {loading && <div className="alert alert-info">Memuat status antrean hari ini...</div>}
-
-          <div className="grid-2">
-            <section className="queue-card-clinical">
-              <div className="eyebrow">Poli Medis Dokter (drh. Marzha)</div>
-              <div className="queue-big-num">{aktifMedis}</div>
-              <div className="page-subtitle">
-                Menunggu: {medis.filter((m) => m.status_antrean === 'Menunggu').length} • Total Hari Ini: {medis.length}
-              </div>
-            </section>
-
-            <section className="queue-card-clinical">
-              <div className="eyebrow">Salon Grooming Kucing</div>
-              <div className="queue-big-num">{aktifGrooming}</div>
-              <div className="page-subtitle">
-                Menunggu: {grooming.filter((g) => g.status_antrean === 'Menunggu').length} • Total Hari Ini: {grooming.length}
-              </div>
-            </section>
-          </div>
+          <AntreanLiveBoard data={live} />
         </div>
       </section>
       <SiteFooter />

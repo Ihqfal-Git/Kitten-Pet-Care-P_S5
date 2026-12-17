@@ -70,7 +70,7 @@ export function AdminDashboardPage() {
         <section className="card">
           <div className="page-subtitle">Antrean Grooming (GR)</div>
           <div style={{ fontSize: '2rem', fontWeight: 800, margin: '0.25rem 0' }}>{groomingCount}</div>
-          <Link to={isAdmin ? '/admin/antrean' : '/antrean-live'}>
+          <Link to={isAdmin ? '/admin/antrean' : '/admin/antrean-live'}>
             {isAdmin ? 'Kelola Antrean' : 'Pantau Antrean Live'}
           </Link>
         </section>
