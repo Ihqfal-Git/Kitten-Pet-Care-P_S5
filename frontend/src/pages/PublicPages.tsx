@@ -938,9 +938,8 @@ export function AuthPage() {
 
   const googleAuthBlock = authConfig?.googleEnabled && !authConfigError ? (
     <div className="auth-google-section">
-      <div className="auth-google-button" ref={googleButtonRef}>
-        {googleButtonLoading && <span role="status">Memuat tombol Google...</span>}
-      </div>
+      {googleButtonLoading && <span role="status" className="auth-google-loading">Memuat tombol Google...</span>}
+      <div className="auth-google-button" ref={googleButtonRef} />
       <div className="auth-divider">
         <span>{mode === 'login' ? 'atau masuk dengan email' : 'atau daftar dengan email'}</span>
       </div>
