@@ -25,7 +25,7 @@ import {
   selisihMenitDariJadwal,
   tanggalHariIniWib,
 } from '../utils/tanggal';
-import { kirimWhatsApp } from '../utils/whatsapp';
+import { kirimWhatsApp, kirimWhatsAppKeAdmin, kirimWhatsAppKeUser, tautanAplikasi } from '../utils/whatsapp';
 
 const uploadDir = path.resolve(__dirname, '..', '..', 'private_uploads', 'bukti');
 const legacyUploadDir = path.resolve(__dirname, '..', '..', 'uploads', 'bukti');
@@ -314,7 +314,10 @@ export async function createReservasi(
     await conn.commit();
     void kirimWhatsApp(
       String(userRows[0]?.no_telepon || ''),
-      `Reservasi ${kodeBooking} berhasil dibuat dengan total Rp ${totalBiaya.toLocaleString('id-ID')}. Unggah bukti pembayaran dalam 30 menit. Jadwal baru tercatat setelah pembayaran diverifikasi admin.`
+      `[Kitten Pet Care] Reservasi *${kodeBooking}* berhasil dibuat dengan total *Rp ${totalBiaya.toLocaleString('id-ID')}*. Mohon unggah bukti pembayaran dalam 30 menit agar jadwal segera diverifikasi admin.\n\nUnggah bukti bayar:\n${tautanAplikasi(`/pelanggan/reservasi/${result.insertId}/bayar`)}`
+    );
+    void kirimWhatsAppKeAdmin(
+      `[Admin Kitten Pet Care] Reservasi baru *${kodeBooking}* (Rp ${totalBiaya.toLocaleString('id-ID')}) dibuat dan menunggu bukti pembayaran pelanggan.\n\nPantau verifikasi:\n${tautanAplikasi(`/admin/verifikasi-bayar?kode=${encodeURIComponent(kodeBooking)}`)}`
     );
     io.emit('booking:updated');
     if (adminNotifikasiDibuat) io.emit('notifikasi:updated');
@@ -530,6 +533,9 @@ export async function ingatkanAdminAntrean(
     }
 
     await conn.commit();
+    void kirimWhatsAppKeAdmin(
+      `[Admin Kitten Pet Care] *PENGINGAT ANTREAN*\n${pesan}\n\nBuka antrean:\n${tautanAplikasi('/admin/antrean')}`
+    );
     io.emit('notifikasi:updated');
     io.emit('booking:updated');
     res.status(201).json({ message: 'Pengingat sudah dikirim ke notifikasi admin.' });
@@ -712,6 +718,9 @@ export async function createPerubahanJadwalReservasi(
       ]
     );
     await conn.commit();
+    void kirimWhatsAppKeAdmin(
+      `[Admin Kitten Pet Care] *PENGAJUAN PERUBAHAN JADWAL*\nBooking *${booking.kode_booking}* dari ${tanggalLamaTampil} ${jamLamaTampil} WIB menjadi ${tanggalBaruTampil} ${jamBaru} WIB. Mohon segera diverifikasi.\n\nKonfirmasi sekarang:\n${tautanAplikasi(`/admin/verifikasi-bayar?kode=${encodeURIComponent(booking.kode_booking)}`)}`
+    );
     if (notificationResult.affectedRows > 0) io.emit('notifikasi:updated');
     io.emit('booking:updated');
     res.status(201).json({
@@ -828,6 +837,9 @@ export async function uploadBuktiBayar(
 
     if (adminNotifikasiDibuat) io.emit('notifikasi:updated');
     io.emit('booking:updated');
+    void kirimWhatsAppKeAdmin(
+      `[Admin Kitten Pet Care] *BUKTI TRANSFER ${isReupload ? 'ULANG ' : ''}MASUK*\nBooking ID #${idReservasi} menunggu verifikasi pembayaran segera.\n\nPeriksa sekarang:\n${tautanAplikasi('/admin/verifikasi-bayar')}`
+    );
     res.json({
       message: isReupload
         ? 'Bukti pembayaran perbaikan berhasil diunggah dan menunggu verifikasi Admin/Kasir.'
@@ -1050,6 +1062,10 @@ export async function verifikasiPerubahanJadwal(
       ]
     );
     await conn.commit();
+    void kirimWhatsAppKeUser(
+      Number(change.id_user),
+      `[Kitten Pet Care] ${pesanPelanggan}\n\nLihat status booking:\n${tautanAplikasi(`/pelanggan/status-booking?kode=${encodeURIComponent(change.kode_booking)}`)}`
+    );
     io.emit('booking:updated');
     if (keputusan === 'Disetujui') io.emit('antrean:updated', { changed: true });
     io.emit('notifikasi:updated');
@@ -1241,7 +1257,7 @@ export async function verifikasiReservasi(
       await conn.commit();
       void kirimWhatsApp(
         String(reservasi.no_telepon || ''),
-        `Pembayaran reservasi ${reservasi.kode_booking} ditolak. Alasan: ${alasanClean} Silakan unggah ulang bukti pembayaran yang sesuai melalui website tanpa perlu membuat reservasi baru.`
+        `[Kitten Pet Care] Pembayaran reservasi *${reservasi.kode_booking}* ditolak. Alasan: ${alasanClean}\n\nSilakan unggah ulang bukti pembayaran tanpa membuat reservasi baru:\n${tautanAplikasi(`/pelanggan/reservasi/${idReservasi}/bayar`)}`
       );
       io.emit('booking:updated');
       io.emit('notifikasi:updated');
@@ -1286,7 +1302,7 @@ export async function verifikasiReservasi(
     await conn.commit();
     void kirimWhatsApp(
       String(reservasi.no_telepon || ''),
-      `Pembayaran reservasi ${reservasi.kode_booking} sudah lunas terverifikasi. Nomor antreanmu ${nomorAntrean}. Sampai jumpa di klinik.`
+      `[Kitten Pet Care] Pembayaran reservasi *${reservasi.kode_booking}* sudah lunas terverifikasi. Nomor antreanmu *${nomorAntrean}*. Sampai jumpa di klinik!\n\nPantau antrean live:\n${tautanAplikasi('/pelanggan/antrean')}`
     );
     io.emit('antrean:updated', { changed: true });
     io.emit('booking:updated');

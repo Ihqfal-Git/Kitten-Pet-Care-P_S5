@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
+import { kirimWhatsAppKeAdmin, kirimWhatsAppKeUser, tautanAplikasi } from '../utils/whatsapp';
 import { pool } from '../config/db';
 import { AuthenticatedRequest } from '../middlewares/auth';
 import { hapusFotoUnggahan, privateImagePath } from '../middlewares/imageUpload';
@@ -337,6 +338,9 @@ export async function uploadBuktiPesanan(
       `Bukti pembayaran untuk pesanan ${order.kode_pesanan} menunggu verifikasi admin.`,
       'pesanan'
     );
+    void kirimWhatsAppKeAdmin(
+      `[Admin Kitten Pet Care] *BUKTI BAYAR PESANAN*\nPesanan *${order.kode_pesanan}* menunggu verifikasi pembayaran segera.\n\nPeriksa pesanan:\n${tautanAplikasi('/admin/pesanan')}`
+    );
 
     res.json({ message: 'Bukti pembayaran berhasil diunggah dan menunggu verifikasi admin.' });
   } catch (err) {
@@ -552,6 +556,12 @@ export async function updateStatusPesananAdmin(
               : `Pesanan ${order.kode_pesanan} dibatalkan oleh admin.`;
 
     await notifyUser(io, Number(order.id_user), `Pesanan ${statusBaru}`, pesanNotif, 'pesanan');
+    if (['Diproses', 'Siap Diambil', 'Ditolak', 'Dibatalkan'].includes(statusBaru)) {
+      void kirimWhatsAppKeUser(
+        Number(order.id_user),
+        `[Kitten Pet Care] ${pesanNotif}\n\nLihat pesanan:\n${tautanAplikasi('/pelanggan/katalog')}`
+      );
+    }
 
     res.json({ message: `Status pesanan diperbarui menjadi "${statusBaru}".` });
   } catch (err) {

@@ -26,8 +26,18 @@ if (
   throw new Error('JWT_SECRET harus berupa secret acak minimal 32 byte dan bukan nilai contoh.');
 }
 
-const waApiUrl = process.env.WA_API_URL?.trim() || '';
+const rawWaProvider = process.env.WA_PROVIDER?.trim().toLowerCase() || 'generic';
+if (!['generic', 'fonnte', 'wablas'].includes(rawWaProvider)) {
+  throw new Error('WA_PROVIDER harus bernilai generic, fonnte, atau wablas.');
+}
+export type WaProvider = 'generic' | 'fonnte' | 'wablas';
+export const WA_PROVIDER = rawWaProvider as WaProvider;
+
+const rawWaApiUrl = process.env.WA_API_URL?.trim() || '';
+const waApiUrl =
+  rawWaApiUrl || (WA_PROVIDER === 'fonnte' && process.env.WA_API_TOKEN?.trim() ? 'https://api.fonnte.com/send' : '');
 const waApiToken = process.env.WA_API_TOKEN?.trim() || '';
+const waAdminNumber = process.env.WA_ADMIN_NUMBER?.trim() || '';
 const allowInsecureLocalWhatsApp =
   process.env.WA_ALLOW_INSECURE_LOCAL?.trim().toLowerCase() === 'true';
 
@@ -65,6 +75,7 @@ if (waApiUrl) {
 
 export const WA_API_URL = waApiUrl || null;
 export const WA_API_TOKEN = waApiToken || null;
+export const WA_ADMIN_NUMBER = waAdminNumber || null;
 
 export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID?.trim() || null;
 

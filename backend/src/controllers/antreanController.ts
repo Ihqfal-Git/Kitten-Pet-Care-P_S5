@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { Server as SocketIOServer } from 'socket.io';
+import { kirimWhatsAppKeUser, tautanAplikasi } from '../utils/whatsapp';
 import { pool } from '../config/db';
 import { JenisAntrean, StatusAntrean } from '../types';
 import { terbitkanNomorAntrean } from '../utils/antrean';
@@ -523,6 +524,12 @@ export async function updateStatusAntrean(
           : Number(antrean.jumlah_panggilan || 0);
 
     await conn.commit();
+    if (idUser && status_antrean === 'Dipanggil') {
+      void kirimWhatsAppKeUser(
+        idUser,
+        `[Kitten Pet Care] Giliranmu sudah dipanggil! Nomor antrean *${antrean.nomor_antrean}* (${antrean.nama_hewan || 'Kucing'}). Mohon segera menuju meja pelayanan/ruang pemeriksaan.\n\nLihat antrean live:\n${tautanAplikasi('/pelanggan/antrean')}`
+      );
+    }
     io.emit('antrean:updated', { changed: true });
     io.emit('booking:updated');
     if (idUser) io.emit('notifikasi:updated');
