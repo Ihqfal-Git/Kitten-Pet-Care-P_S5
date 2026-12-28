@@ -27,15 +27,13 @@ export function SiteFooter() {
       ? '/pelanggan/reservasi'
       : '/admin/dashboard'
     : '/login';
-  const bookingLabel = user ? 'Buka Portal Saya' : 'Booking Jadwal Online';
+  const bookingLabel = user ? 'Buka Portal Saya' : 'Booking Jadwal';
 
   return (
     <footer className="closing-footer" aria-labelledby="closing-title">
       <div className="closing-footer__bg" aria-hidden="true">
-        <img src="/hero-cat.jpg" alt="" loading="lazy" decoding="async" />
+        <img src="/hero-cat.jpg" alt="" width={1376} height={768} loading="lazy" decoding="async" />
       </div>
-      <img src="/cats/cat-4-hang.png" alt="" aria-hidden="true" className="closing-cat closing-cat--hang" loading="lazy" />
-      <img src="/cats/cat-3-walk.png" alt="" aria-hidden="true" className="closing-cat closing-cat--walk" loading="lazy" />
 
       <div className="closing-footer__inner">
         <div className="closing-stage">
@@ -79,6 +77,15 @@ export function SiteFooter() {
         </div>
 
         <div className="closing-columns">
+          <img
+            src="/cats/cat-3-walk.png"
+            alt=""
+            aria-hidden="true"
+            width={406}
+            height={317}
+            className="closing-cat closing-cat--walk"
+            loading="lazy"
+          />
           <div className="closing-brand">
             <FooterBrandMark />
             <p>

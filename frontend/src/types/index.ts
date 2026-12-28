@@ -1,4 +1,4 @@
-export type UserRole = 'pelanggan' | 'admin_kasir' | 'dokter';
+export type UserRole = 'pelanggan' | 'admin_kasir';
 
 export interface UserSession {
   id_user: number;
@@ -10,6 +10,32 @@ export interface UserSession {
   total_kunjungan?: number;
   kode_pegawai?: string | null;
   no_sip?: string | null;
+}
+
+export interface BankAccountItem {
+  nama_bank: string;
+  nomor_rekening: string;
+  atas_nama: string;
+  is_utama: boolean;
+}
+
+export interface EwalletAccountItem {
+  nama_ewallet: string;
+  nomor_ewallet: string;
+  atas_nama_ewallet: string;
+  is_utama: boolean;
+}
+
+export interface PaymentSettings {
+  nama_bank: string;
+  nomor_rekening: string;
+  atas_nama: string;
+  nama_ewallet: string;
+  nomor_ewallet: string;
+  atas_nama_ewallet: string;
+  qris_image_url: string | null;
+  daftar_bank?: BankAccountItem[];
+  daftar_ewallet?: EwalletAccountItem[];
 }
 
 export interface KategoriItem {
@@ -39,6 +65,7 @@ export interface ProdukItem {
   stok: number;
   satuan: string;
   deskripsi: string | null;
+  foto_produk: string | null;
   status_aktif?: boolean | number;
 }
 
@@ -56,6 +83,7 @@ export interface HewanItem {
   id_user: number;
   nama_hewan: string;
   jenis_hewan: string;
+  foto_hewan: string | null;
   ras: string | null;
   jenis_kelamin: 'Jantan' | 'Betina';
   tanggal_lahir: string | null;
@@ -75,18 +103,43 @@ export interface ReservasiItem {
   nama_pelanggan?: string;
   no_telepon?: string;
   hari?: string;
+  jam_reservasi?: string | null;
   jam_mulai?: string;
   jam_selesai?: string;
   tanggal_reservasi: string;
   keluhan_awal: string | null;
+  foto_kondisi?: string | null;
   total_biaya: number;
   bukti_transfer: string | null;
   bank_pengirim: string | null;
   nominal_transfer: number | null;
   status_pembayaran: string;
+  pesan_penolakan?: string | null;
   nomor_antrean: string | null;
   status_antrean?: string | null;
+  status_perubahan_jadwal?: 'Menunggu Verifikasi' | 'Disetujui' | 'Ditolak' | null;
+  tanggal_jadwal_awal?: string | null;
+  jam_jadwal_awal?: string | null;
+  tanggal_jadwal_baru?: string | null;
+  jam_jadwal_baru?: string | null;
+  alasan_penolakan_jadwal?: string | null;
+  batas_pembayaran_ms?: number | string;
+  alasan_pembatalan?: string | null;
+  pengingat_admin_terkirim?: boolean | number;
   created_at: string;
+}
+
+export interface PerubahanJadwalItem {
+  id_perubahan_jadwal: number;
+  id_reservasi: number;
+  kode_booking: string;
+  nama_pelanggan: string;
+  nama_hewan: string;
+  nama_layanan: string;
+  tanggal_awal: string;
+  jam_awal: string;
+  tanggal_baru: string;
+  jam_baru: string;
 }
 
 export interface AntreanItem {
@@ -97,6 +150,31 @@ export interface AntreanItem {
   tanggal_antrean: string;
   waktu_panggil: string | null;
   status_antrean: 'Menunggu' | 'Dipanggil' | 'Sedang Dilayani' | 'Selesai' | 'Dilewati';
+  is_terlambat?: boolean | number;
+  menit_terlambat?: number | null;
+}
+
+export interface AdminAntreanItem extends AntreanItem {
+  sumber_antrean?: 'booking' | 'walk_in';
+  kode_booking: string | null;
+  tanggal_reservasi: string | null;
+  jam_reservasi: string | null;
+  jam_mulai_slot: string | null;
+  jam_selesai_slot: string | null;
+  keluhan_awal: string | null;
+  catatan_khusus: string | null;
+  status_pembayaran: string | null;
+  total_biaya: number | string | null;
+  waktu_booking: string | null;
+  nama_layanan: string | null;
+  nama_hewan: string | null;
+  jenis_hewan: string | null;
+  ras_hewan: string | null;
+  nama_pelanggan: string | null;
+  no_telepon_pemilik: string | null;
+  no_member: string | null;
+  jumlah_panggilan: number;
+  cooldown_sisa_detik: number;
 }
 
 export interface AntreanMedisRow {
@@ -107,6 +185,9 @@ export interface AntreanMedisRow {
   keluhan_awal: string | null;
   id_hewan: number | null;
   nama_hewan: string | null;
+  jenis_hewan: string | null;
+  foto_hewan: string | null;
+  foto_kondisi: string | null;
   ras: string | null;
   berat_badan: number | null;
   catatan_khusus: string | null;

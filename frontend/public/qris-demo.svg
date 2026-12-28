@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-labelledby="title description">
+  <title id="title">Ilustrasi QRIS demo</title>
+  <desc id="description">Gambar pengganti bertanda DEMO, bukan kode pembayaran yang dapat dipindai.</desc>
+  <rect width="240" height="240" rx="12" fill="#fff9fc"/>
+  <rect x="17" y="17" width="206" height="206" rx="10" fill="#fff" stroke="#d5a7b8" stroke-width="2"/>
+  <path d="M37 38h45v45H37zM158 38h45v45h-45zM37 157h45v45H37z" fill="#9d174d"/>
+  <path d="M47 48h25v25H47zM168 48h25v25h-25zM47 167h25v25H47z" fill="#fff"/>
+  <path d="M54 55h11v11H54zM175 55h11v11h-11zM54 174h11v11H54z" fill="#9d174d"/>
+  <path d="M102 39h12v12h-12zM126 39h12v12h-12zM102 63h12v12h-12zM126 87h12v12h-12zM98 106h14v14H98zM127 108h10v10h-10zM103 132h10v10h-10zM126 130h15v15h-15zM101 157h12v12h-12zM126 180h12v12h-12zM151 102h12v12h-12zM178 105h12v12h-12zM157 128h10v10h-10zM183 138h10v10h-10zM103 184h10v10h-10z" fill="#9d174d"/>
+  <rect x="48" y="101" width="144" height="38" rx="8" fill="#fff" stroke="#9d174d" stroke-width="2"/>
+  <text x="120" y="126" fill="#7f123f" font-family="Arial, sans-serif" font-size="20" font-weight="700" text-anchor="middle">DEMO</text>
+</svg>
