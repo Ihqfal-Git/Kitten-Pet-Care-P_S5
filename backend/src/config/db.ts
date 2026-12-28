@@ -9,6 +9,10 @@ export const pool = mysql.createPool({
   database: process.env.DB_NAME || 'kitten_pet_care',
   waitForConnections: true,
   connectionLimit: 10,
-  queueLimit: 0,
+  queueLimit: 100,
+  connectTimeout: 10_000,
+  stringifyObjects: true,
+  timezone: '+07:00',
+  dateStrings: ['DATE'],
 });
 
