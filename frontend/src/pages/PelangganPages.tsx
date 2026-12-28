@@ -181,8 +181,12 @@ function formatPaymentCountdown(deadline: number, now: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+function isBookingCancelled(reservasi: ReservasiItem): boolean {
+  return reservasi.status_pembayaran === 'Dibatalkan' || reservasi.status_pembayaran === 'Kadaluarsa';
+}
+
 function isBookingExpired(reservasi: ReservasiItem, now: number): boolean {
-  if (reservasi.status_pembayaran === 'Kadaluarsa') return true;
+  if (reservasi.status_pembayaran === 'Kadaluarsa' || reservasi.status_pembayaran === 'Dibatalkan') return true;
   const deadline = getPaymentDeadline(reservasi);
   return reservasi.status_pembayaran === 'Menunggu Pembayaran' && deadline !== null && deadline <= now;
 }
@@ -221,7 +225,7 @@ function getBookingProgress(reservasi: ReservasiItem): BookingProgressStep[] {
   const skipped = queueStatus === 'Dilewati';
   const serviceStarted = queueStatus === 'Dipanggil' || queueStatus === 'Sedang Dilayani';
   const serviceDone = queueStatus === 'Selesai';
-  const paymentNeedsAttention = paymentStatus === 'Ditolak' || paymentStatus === 'Kadaluarsa';
+  const paymentNeedsAttention = paymentStatus === 'Ditolak' || paymentStatus === 'Kadaluarsa' || paymentStatus === 'Dibatalkan';
   const paymentWaiting = paymentStatus === 'Menunggu Pembayaran' || paymentStatus === 'Menunggu Verifikasi';
   const waktuReservasi = reservasi.jam_reservasi || reservasi.jam_mulai;
   const jadwalAntreanLewat =
@@ -241,7 +245,11 @@ function getBookingProgress(reservasi: ReservasiItem): BookingProgressStep[] {
           })()
         : paymentStatus === 'Kadaluarsa'
           ? 'Batas waktu pembayaran habis tanpa bukti yang diterima.'
-          : 'Unggah bukti pembayaran dalam 30 menit. Jadwal belum dikunci sampai admin memverifikasi pembayaran.';
+          : paymentStatus === 'Dibatalkan'
+            ? reservasi.dibatalkan_oleh === 'admin'
+              ? 'Booking ini dibatalkan oleh admin klinik.'
+              : 'Booking ini dibatalkan.'
+            : 'Unggah bukti pembayaran dalam 30 menit. Jadwal belum dikunci sampai admin memverifikasi pembayaran.';
   const queueDescription = !paid
     ? 'Nomor antrean tersedia setelah pembayaran dikonfirmasi.'
     : skipped
@@ -302,12 +310,18 @@ function getBookingProgress(reservasi: ReservasiItem): BookingProgressStep[] {
     },
   ];
 
-  if (paymentStatus === 'Kadaluarsa') {
+  if (paymentStatus === 'Kadaluarsa' || paymentStatus === 'Dibatalkan') {
+    const defaultAlasan =
+      paymentStatus === 'Kadaluarsa'
+        ? 'batas waktu 30 menit untuk mengunggah bukti pembayaran telah habis.'
+        : reservasi.dibatalkan_oleh === 'admin'
+          ? 'dibatalkan oleh admin klinik.'
+          : 'dibatalkan oleh pelanggan.';
     return [
       ...paymentStages,
       {
         label: 'Booking dibatalkan',
-        description: `Alasan: ${reservasi.alasan_pembatalan || 'batas waktu 30 menit untuk mengunggah bukti pembayaran telah habis.'}`,
+        description: `Alasan: ${reservasi.alasan_pembatalan || defaultAlasan}`,
         state: 'attention' as BookingProgressState,
       },
     ];
@@ -976,7 +990,10 @@ export function PelangganDashboardPage() {
             year: 'numeric',
           });
           const alasan = expired
-            ? 'Batas waktu pembayaran (30 menit) telah habis sehingga booking otomatis dibatalkan agar slot jadwal kembali tersedia.'
+            ? selectedBooking.alasan_pembatalan ||
+              (selectedBooking.status_pembayaran === 'Dibatalkan'
+                ? 'Booking telah dibatalkan.'
+                : 'Batas waktu pembayaran (30 menit) telah habis sehingga booking otomatis dibatalkan agar slot jadwal kembali tersedia.')
             : ekstrakAlasanPenolakan(selectedBooking.pesan_penolakan);
 
           return (
@@ -2331,6 +2348,40 @@ export function PelangganStatusBookingPage() {
   const [scheduleSlotsReload, setScheduleSlotsReload] = useState(0);
   const [scheduleSubmitError, setScheduleSubmitError] = useState('');
   const [scheduleSubmitting, setScheduleSubmitting] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<ReservasiItem | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  const openCancelDialog = (item: ReservasiItem) => {
+    setCancelTarget(item);
+    setCancelReason('');
+    setCancelError('');
+  };
+
+  const submitCancelBooking = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!cancelTarget) return;
+    setCancelSubmitting(true);
+    setCancelError('');
+    try {
+      const res = await fetch(`/api/reservasi/${cancelTarget.id_reservasi}/batal`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ alasan: cancelReason.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Gagal membatalkan booking.');
+      notify('success', data.message || 'Booking berhasil dibatalkan.');
+      setCancelTarget(null);
+      setCancelReason('');
+      setRefreshCount((count) => count + 1);
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : 'Gagal membatalkan booking.');
+    } finally {
+      setCancelSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!scheduleTarget || !scheduleDate) return;
@@ -2490,10 +2541,10 @@ export function PelangganStatusBookingPage() {
 
       {(() => {
         const countSelesai = reservasi.filter((r) => getBookingProgress(r).every((s) => s.state === 'complete')).length;
-        const countBatal = reservasi.filter((r) => r.status_pembayaran === 'Kadaluarsa').length;
+        const countBatal = reservasi.filter((r) => isBookingCancelled(r)).length;
         const countAktif = reservasi.length - countSelesai - countBatal;
         const filteredReservasi = reservasi.filter((r) => {
-          const isBatal = r.status_pembayaran === 'Kadaluarsa';
+          const isBatal = isBookingCancelled(r);
           const isSelesai = getBookingProgress(r).every((s) => s.state === 'complete');
           if (statusFilter === 'aktif') return !isBatal && !isSelesai;
           if (statusFilter === 'selesai') return isSelesai;
@@ -2558,7 +2609,7 @@ export function PelangganStatusBookingPage() {
               {filteredReservasi.map((item) => {
           const progress = getBookingProgress(item);
           const completed = progress.every((stage) => stage.state === 'complete');
-          const bookingExpired = item.status_pembayaran === 'Kadaluarsa';
+          const bookingExpired = isBookingCancelled(item);
           const currentStage = bookingExpired
             ? progress[progress.length - 1]
             : progress.find((stage) => stage.state === 'current' || stage.state === 'attention');
@@ -2675,6 +2726,19 @@ export function PelangganStatusBookingPage() {
               )}
 
               {timeline}
+
+              {['Menunggu Pembayaran', 'Menunggu Verifikasi', 'Ditolak'].includes(item.status_pembayaran) && (
+                <div style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                    onClick={() => openCancelDialog(item)}
+                  >
+                    Batalkan booking
+                  </button>
+                </div>
+              )}
             </article>
           );
 
@@ -2723,6 +2787,61 @@ export function PelangganStatusBookingPage() {
           </>
         );
       })()}
+      <Modal
+        open={Boolean(cancelTarget)}
+        title="Batalkan booking"
+        description={cancelTarget ? `Apakah kamu yakin ingin membatalkan booking ${cancelTarget.kode_booking}? Notifikasi pembatalan akan dikirim ke WhatsApp kamu dan admin klinik.` : undefined}
+        size="sm"
+        closeDisabled={cancelSubmitting}
+        onClose={() => {
+          setCancelTarget(null);
+          setCancelError('');
+        }}
+        footer={
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="modal-button modal-button--secondary"
+              disabled={cancelSubmitting}
+              onClick={() => {
+                setCancelTarget(null);
+                setCancelError('');
+              }}
+            >
+              Kembali
+            </button>
+            <button
+              type="submit"
+              form="customer-cancel-booking-form"
+              className="modal-button modal-button--primary"
+              style={{ background: '#b91c1c', borderColor: '#b91c1c' }}
+              disabled={cancelSubmitting}
+            >
+              {cancelSubmitting ? 'Membatalkan...' : 'Ya, batalkan booking'}
+            </button>
+          </div>
+        }
+      >
+        <form id="customer-cancel-booking-form" className="schedule-change-form" onSubmit={(event) => void submitCancelBooking(event)}>
+          {cancelTarget?.status_pembayaran === 'Menunggu Verifikasi' && (
+            <div className="alert alert-info" role="status">
+              Bukti transfer kamu sedang menunggu verifikasi. Dengan membatalkan, admin akan diberi tahu agar tidak memproses bukti tersebut.
+            </div>
+          )}
+          <div className="form-field">
+            <label htmlFor="customer-cancel-reason">Alasan pembatalan (opsional)</label>
+            <textarea
+              id="customer-cancel-reason"
+              rows={3}
+              maxLength={255}
+              placeholder="Contoh: Ada jadwal mendadak, ingin menjadwalkan ulang..."
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+            />
+          </div>
+          {cancelError && <div className="alert alert-danger" role="alert">{cancelError}</div>}
+        </form>
+      </Modal>
       <Modal
         open={Boolean(scheduleTarget)}
         title="Ajukan perubahan jadwal"

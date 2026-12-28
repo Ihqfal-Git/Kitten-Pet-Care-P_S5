@@ -19,7 +19,7 @@ function infoKeterlambatanAntrean(row: RowDataPacket, today: string) {
   const tanggalJadwal = formatTanggalDb(row.tanggal_reservasi || tanggalAntrean);
   const jamJadwal = row.jam_reservasi || row.jam_mulai_slot || row.jam_jadwal;
   const menitTerlambat = selisihMenitDariJadwal(tanggalJadwal, jamJadwal);
-  const aktif = row.status_antrean !== 'Selesai';
+  const aktif = row.status_antrean !== 'Selesai' && row.status_antrean !== 'Dibatalkan';
 
   return {
     tanggal_antrean: tanggalAntrean,
@@ -46,11 +46,14 @@ export async function getAntreanHariIni(_req: Request, res: Response): Promise<v
        FROM antrean a
        LEFT JOIN reservasi r ON r.id_reservasi = a.id_reservasi
        LEFT JOIN jadwal_slot js ON js.id_slot = r.id_slot
-       WHERE a.tanggal_antrean = ?
-          OR (
-            a.tanggal_antrean < ?
-            AND a.status_antrean IN ('Menunggu', 'Dipanggil', 'Sedang Dilayani', 'Dilewati')
-          )
+       WHERE a.status_antrean <> 'Dibatalkan'
+         AND (
+           a.tanggal_antrean = ?
+           OR (
+             a.tanggal_antrean < ?
+             AND a.status_antrean IN ('Menunggu', 'Dipanggil', 'Sedang Dilayani', 'Dilewati')
+           )
+         )
        ORDER BY a.tanggal_antrean ASC, a.id_antrean ASC`,
       [today, today, today, today]
     );
@@ -115,11 +118,14 @@ export async function getAntreanAdmin(_req: Request, res: Response): Promise<voi
        LEFT JOIN layanan l ON l.id_layanan = r.id_layanan
        LEFT JOIN hewan h ON h.id_hewan = COALESCE(a.id_hewan, r.id_hewan)
        LEFT JOIN users u ON u.id_user = COALESCE(a.id_user, r.id_user)
-       WHERE a.tanggal_antrean = ?
-          OR (
-            a.tanggal_antrean <> ?
-            AND a.status_antrean IN ('Menunggu', 'Dipanggil', 'Sedang Dilayani', 'Dilewati')
-          )
+       WHERE a.status_antrean <> 'Dibatalkan'
+         AND (
+           a.tanggal_antrean = ?
+           OR (
+             a.tanggal_antrean <> ?
+             AND a.status_antrean IN ('Menunggu', 'Dipanggil', 'Sedang Dilayani', 'Dilewati')
+           )
+         )
        ORDER BY a.tanggal_antrean ASC, a.id_antrean ASC`,
       [today, today, today, today]
     );

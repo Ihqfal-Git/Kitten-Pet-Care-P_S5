@@ -1,5 +1,5 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getSocket } from '../lib/socket';
 import {
   AlertTriangle,
@@ -899,6 +899,9 @@ interface SlotConflictState {
 export function AdminVerifikasiPage() {
   const { authHeaders } = useAuth();
   const notify = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const targetKode = (searchParams.get('kode') || '').trim();
+  const openedKodeRef = useRef<string>('');
   const [rows, setRows] = useState<ReservasiItem[]>([]);
   const [scheduleChanges, setScheduleChanges] = useState<PerubahanJadwalItem[]>([]);
   const [scheduleChangesLoading, setScheduleChangesLoading] = useState(true);
@@ -913,9 +916,13 @@ export function AdminVerifikasiPage() {
   const scheduleChangeReasonRef = useRef<HTMLTextAreaElement>(null);
   const [selected, setSelected] = useState<ReservasiItem | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'Menunggu Verifikasi' | 'Lunas' | 'Ditolak'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'Menunggu Verifikasi' | 'Lunas' | 'Ditolak' | 'Dibatalkan'>('all');
   const [alasan, setAlasan] = useState('');
   const [decision, setDecision] = useState<'Lunas' | 'Ditolak' | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<ReservasiItem | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const [decisionLoading, setDecisionLoading] = useState(false);
   const [decisionError, setDecisionError] = useState('');
   const [slotConflict, setSlotConflict] = useState<SlotConflictState | null>(null);
@@ -975,6 +982,20 @@ export function AdminVerifikasiPage() {
       socket.off('booking:updated', reloadBookings);
     };
   }, []);
+
+  useEffect(() => {
+    if (!targetKode || rows.length === 0 || openedKodeRef.current === targetKode) return;
+    const match = rows.find((r) => r.kode_booking.toLowerCase() === targetKode.toLowerCase());
+    if (!match) return;
+    openedKodeRef.current = targetKode;
+    setSelected(match);
+    setDetailOpen(true);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('kode');
+      return next;
+    }, { replace: true });
+  }, [targetKode, rows, setSearchParams]);
 
   const confirmScheduleChangeDecision = async () => {
     if (!scheduleChangeDecision) return;
@@ -1122,13 +1143,46 @@ export function AdminVerifikasiPage() {
     }
   };
 
+  const submitCancelBookingAdmin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!cancelTarget) return;
+    if (cancelReason.trim().length < 3) {
+      setCancelError('Alasan pembatalan wajib diisi minimal 3 karakter.');
+      return;
+    }
+    setCancelSubmitting(true);
+    setCancelError('');
+    try {
+      const res = await fetch(`/api/admin/reservasi/${cancelTarget.id_reservasi}/batal`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ alasan: cancelReason.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Gagal membatalkan booking.');
+      notify('success', data.message || 'Booking dibatalkan.');
+      setCancelTarget(null);
+      setCancelReason('');
+      setDetailOpen(false);
+      await loadData();
+      await loadScheduleChanges();
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : 'Gagal membatalkan booking.');
+    } finally {
+      setCancelSubmitting(false);
+    }
+  };
+
   const countPending = rows.filter((r) => r.status_pembayaran === 'Menunggu Verifikasi').length;
   const countLunas = rows.filter((r) => r.status_pembayaran === 'Lunas').length;
   const countDitolak = rows.filter((r) => r.status_pembayaran === 'Ditolak').length;
+  const countDibatalkan = rows.filter((r) => r.status_pembayaran === 'Dibatalkan' || r.status_pembayaran === 'Kadaluarsa').length;
   const filteredRows =
     statusFilter === 'all'
       ? rows
-      : rows.filter((r) => r.status_pembayaran === statusFilter);
+      : statusFilter === 'Dibatalkan'
+        ? rows.filter((r) => r.status_pembayaran === 'Dibatalkan' || r.status_pembayaran === 'Kadaluarsa')
+        : rows.filter((r) => r.status_pembayaran === statusFilter);
 
   const badgeTone = (status: string) => {
     if (status === 'Lunas') return 'badge-success';
@@ -1166,6 +1220,7 @@ export function AdminVerifikasiPage() {
                 { key: 'Menunggu Verifikasi', label: 'Menunggu', count: countPending },
                 { key: 'Lunas', label: 'Lunas', count: countLunas },
                 { key: 'Ditolak', label: 'Ditolak', count: countDitolak },
+                { key: 'Dibatalkan', label: 'Dibatalkan', count: countDibatalkan },
               ] as const
             ).map((tab) => (
               <button
@@ -1236,6 +1291,18 @@ export function AdminVerifikasiPage() {
               <button
                 type="button"
                 className="modal-button modal-button--secondary"
+                style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                onClick={() => {
+                  setCancelReason('');
+                  setCancelError('');
+                  setCancelTarget(selected);
+                }}
+              >
+                Batalkan Booking
+              </button>
+              <button
+                type="button"
+                className="modal-button modal-button--secondary"
                 onClick={() => {
                   setAlasan('');
                   setDecisionError('');
@@ -1253,6 +1320,28 @@ export function AdminVerifikasiPage() {
                 }}
               >
                 Setujui Lunas &amp; Terbit Tiket
+              </button>
+            </div>
+          ) : selected && selected.status_pembayaran !== 'Dibatalkan' && selected.status_pembayaran !== 'Kadaluarsa' ? (
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="modal-button modal-button--secondary"
+                style={{ color: '#b91c1c', borderColor: '#fecaca' }}
+                onClick={() => {
+                  setCancelReason('');
+                  setCancelError('');
+                  setCancelTarget(selected);
+                }}
+              >
+                Batalkan Booking
+              </button>
+              <button
+                type="button"
+                className="modal-button modal-button--secondary"
+                onClick={() => setDetailOpen(false)}
+              >
+                Tutup
               </button>
             </div>
           ) : (
@@ -1557,6 +1646,62 @@ export function AdminVerifikasiPage() {
             {decisionError && <div className="alert alert-danger" role="alert">{decisionError}</div>}
           </div>
         )}
+      </Modal>
+      <Modal
+        open={Boolean(cancelTarget)}
+        onClose={() => {
+          setCancelTarget(null);
+          setCancelError('');
+        }}
+        title={cancelTarget ? `Batalkan Booking ${cancelTarget.kode_booking}` : 'Batalkan Booking'}
+        description="Notifikasi pembatalan wajib akan langsung dikirim ke WhatsApp pelanggan."
+        size="sm"
+        closeDisabled={cancelSubmitting}
+        footer={
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="modal-button modal-button--secondary"
+              disabled={cancelSubmitting}
+              onClick={() => {
+                setCancelTarget(null);
+                setCancelError('');
+              }}
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              form="admin-cancel-booking-form"
+              className="modal-button modal-button--primary"
+              style={{ background: '#b91c1c', borderColor: '#b91c1c' }}
+              disabled={cancelSubmitting}
+            >
+              {cancelSubmitting ? 'Memproses...' : 'Konfirmasi Pembatalan'}
+            </button>
+          </div>
+        }
+      >
+        <form id="admin-cancel-booking-form" className="schedule-change-form" onSubmit={(event) => void submitCancelBookingAdmin(event)}>
+          {cancelTarget?.status_pembayaran === 'Lunas' && (
+            <div className="alert alert-info" role="status">
+              Booking ini sudah lunas. Membatalkan akan menonaktifkan tiket antrean terkait (bila belum dipanggil/dilayani) dan menginformasikan pelanggan untuk koordinasi refund/penjadwalan ulang.
+            </div>
+          )}
+          <div className="form-field">
+            <label htmlFor="admin-cancel-reason">Alasan pembatalan (wajib)</label>
+            <textarea
+              id="admin-cancel-reason"
+              rows={3}
+              maxLength={255}
+              required
+              placeholder="Contoh: Dokter sedang berhalangan, slot penuh, atau atas permintaan pelanggan via WA..."
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+            />
+          </div>
+          {cancelError && <div className="alert alert-danger" role="alert">{cancelError}</div>}
+        </form>
       </Modal>
       <ImageLightbox
         open={lightboxOpen}
@@ -2159,6 +2304,9 @@ export function AdminAntreanPage() {
 export function AdminDokterPage() {
   const { authHeaders } = useAuth();
   const notify = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const targetAntrean = (searchParams.get('antrean') || '').trim();
+  const selectedAntreanRef = useRef<string>('');
   const formRef = useRef<HTMLElement | null>(null);
   const [antrean, setAntrean] = useState<AntreanMedisRow[]>([]);
   const [selected, setSelected] = useState<AntreanMedisRow | null>(null);
@@ -2191,6 +2339,22 @@ export function AdminDokterPage() {
       socket.off('antrean:updated', handleUpdate);
     };
   }, []);
+
+  useEffect(() => {
+    if (!targetAntrean || antrean.length === 0 || selectedAntreanRef.current === targetAntrean) return;
+    const match = antrean.find((a) => a.nomor_antrean.toLowerCase() === targetAntrean.toLowerCase());
+    if (!match) return;
+    selectedAntreanRef.current = targetAntrean;
+    if (match.id_pelayanan) setFilter('semua');
+    setSelected(match);
+    setKeluhan(match.keluhan_awal || '');
+    setBerat(match.berat_badan ? String(match.berat_badan) : '');
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('antrean');
+      return next;
+    }, { replace: true });
+  }, [targetAntrean, antrean, setSearchParams]);
 
   const menungguCount = antrean.filter((a) => !a.id_pelayanan).length;
   const selesaiCount = antrean.length - menungguCount;

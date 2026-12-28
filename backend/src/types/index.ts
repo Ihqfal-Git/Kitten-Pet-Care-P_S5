@@ -16,5 +16,6 @@ export type StatusAntrean =
   | 'Dipanggil'
   | 'Sedang Dilayani'
   | 'Selesai'
-  | 'Dilewati';
+  | 'Dilewati'
+  | 'Dibatalkan';
 

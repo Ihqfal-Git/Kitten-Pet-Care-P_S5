@@ -387,10 +387,13 @@ export async function getReservasiSaya(req: AuthenticatedRequest, res: Response)
               pj.jam_baru AS jam_jadwal_baru,
               pj.alasan_penolakan AS alasan_penolakan_jadwal,
               CAST(UNIX_TIMESTAMP(DATE_ADD(r.created_at, INTERVAL 30 MINUTE)) * 1000 AS UNSIGNED) AS batas_pembayaran_ms,
-              CASE
-                WHEN r.status_pembayaran = 'Kadaluarsa' THEN ?
-                ELSE NULL
-              END AS alasan_pembatalan,
+              COALESCE(
+                r.alasan_pembatalan,
+                CASE
+                  WHEN r.status_pembayaran = 'Kadaluarsa' THEN ?
+                  ELSE NULL
+                END
+              ) AS alasan_pembatalan,
               CASE
                 WHEN EXISTS (
                   SELECT 1
@@ -861,7 +864,7 @@ export async function getReservasiVerifikasi(_req: AuthenticatedRequest, res: Re
        JOIN hewan h ON r.id_hewan = h.id_hewan
        JOIN layanan l ON r.id_layanan = l.id_layanan
        JOIN jadwal_slot js ON r.id_slot = js.id_slot
-       ORDER BY FIELD(r.status_pembayaran, 'Menunggu Verifikasi', 'Menunggu Pembayaran', 'Lunas', 'Ditolak', 'Kadaluarsa'), r.created_at DESC`
+       ORDER BY FIELD(r.status_pembayaran, 'Menunggu Verifikasi', 'Menunggu Pembayaran', 'Lunas', 'Ditolak', 'Dibatalkan', 'Kadaluarsa'), r.created_at DESC`
     );
     res.json({
       data: rows.map((row) => ({
@@ -1314,6 +1317,280 @@ export async function verifikasiReservasi(
   } catch (err) {
     await safeRollback(conn);
     res.status(500).json({ message: 'Gagal memverifikasi reservasi.' });
+  } finally {
+    conn.release();
+  }
+}
+
+export async function batalkanReservasiSaya(
+  req: AuthenticatedRequest,
+  res: Response,
+  io: SocketIOServer
+): Promise<void> {
+  const idUser = req.user!.id_user;
+  const idReservasi = Number(req.params.id);
+  const rawAlasan = typeof req.body?.alasan === 'string' ? req.body.alasan.trim() : '';
+  if (!Number.isInteger(idReservasi) || idReservasi <= 0) {
+    res.status(400).json({ message: 'ID booking tidak valid.' });
+    return;
+  }
+  const alasan = (rawAlasan || 'Dibatalkan oleh pelanggan.').slice(0, 255);
+
+  let conn: PoolConnection;
+  try {
+    conn = await pool.getConnection();
+  } catch {
+    res.status(500).json({ message: 'Gagal membuka koneksi untuk membatalkan booking.' });
+    return;
+  }
+
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query<RowDataPacket[]>(
+      `SELECT r.id_reservasi, r.id_user, r.kode_booking, r.status_pembayaran,
+              r.tanggal_reservasi, r.total_biaya,
+              COALESCE(r.jam_reservasi, js.jam_mulai) AS jam_reservasi,
+              u.nama_lengkap, u.no_telepon, h.nama_hewan, l.nama_layanan
+       FROM reservasi r
+       JOIN jadwal_slot js ON js.id_slot = r.id_slot
+       JOIN users u ON u.id_user = r.id_user
+       JOIN hewan h ON h.id_hewan = r.id_hewan
+       JOIN layanan l ON l.id_layanan = r.id_layanan
+       WHERE r.id_reservasi = ? AND r.id_user = ?
+       LIMIT 1 FOR UPDATE`,
+      [idReservasi, idUser]
+    );
+
+    if (rows.length === 0) {
+      await conn.rollback();
+      res.status(404).json({ message: 'Booking tidak ditemukan.' });
+      return;
+    }
+
+    const booking = rows[0];
+    const statusSebelumnya = String(booking.status_pembayaran);
+    if (statusSebelumnya === 'Lunas') {
+      await conn.rollback();
+      res.status(409).json({
+        message: 'Booking yang sudah lunas tidak dapat dibatalkan sendiri. Silakan hubungi admin klinik untuk pembatalan atau penyesuaian jadwal.',
+      });
+      return;
+    }
+    if (statusSebelumnya === 'Dibatalkan' || statusSebelumnya === 'Kadaluarsa') {
+      await conn.rollback();
+      res.status(409).json({ message: 'Booking ini sudah dibatalkan sebelumnya.' });
+      return;
+    }
+    if (!['Menunggu Pembayaran', 'Menunggu Verifikasi', 'Ditolak'].includes(statusSebelumnya)) {
+      await conn.rollback();
+      res.status(409).json({ message: `Booking dengan status "${statusSebelumnya}" tidak dapat dibatalkan.` });
+      return;
+    }
+
+    const [updateResult] = await conn.query<ResultSetHeader>(
+      `UPDATE reservasi
+       SET status_pembayaran = 'Dibatalkan',
+           alasan_pembatalan = ?,
+           dibatalkan_oleh = 'pelanggan',
+           dibatalkan_pada = NOW()
+       WHERE id_reservasi = ? AND id_user = ? AND status_pembayaran IN ('Menunggu Pembayaran', 'Menunggu Verifikasi', 'Ditolak')`,
+      [alasan, idReservasi, idUser]
+    );
+    if (updateResult.affectedRows === 0) {
+      await conn.rollback();
+      res.status(409).json({ message: 'Status booking baru saja berubah. Silakan muat ulang halaman.' });
+      return;
+    }
+
+    const tanggalTampil = formatTanggalDb(booking.tanggal_reservasi).split('-').reverse().join('-');
+    const jamTampil = String(booking.jam_reservasi || '').slice(0, 5);
+    const catatanVerifikasi =
+      statusSebelumnya === 'Menunggu Verifikasi'
+        ? ' Bukti transfer sebelumnya tidak perlu diverifikasi lagi.'
+        : '';
+
+    await conn.query(
+      `INSERT INTO notifikasi (id_user, judul, pesan, tipe)
+       VALUES (?, 'Booking dibatalkan', ?, 'Reservasi')`,
+      [
+        idUser,
+        `Booking ${booking.kode_booking} (${booking.nama_hewan} · ${booking.nama_layanan}) untuk jadwal ${tanggalTampil} pukul ${jamTampil} WIB telah dibatalkan. Alasan: ${alasan}`,
+      ]
+    );
+
+    const [adminNotif] = await conn.query<ResultSetHeader>(
+      `INSERT INTO notifikasi (id_user, judul, pesan, tipe)
+       SELECT id_user, 'Booking dibatalkan pelanggan', ?, 'Reservasi'
+       FROM users
+       WHERE role = 'admin_kasir' AND status_aktif = TRUE`,
+      [
+        `Pelanggan ${booking.nama_lengkap} membatalkan booking ${booking.kode_booking} (${booking.nama_hewan} · ${tanggalTampil} ${jamTampil} WIB). Alasan: ${alasan}.${catatanVerifikasi}`,
+      ]
+    );
+
+    await conn.commit();
+
+    void kirimWhatsApp(
+      String(booking.no_telepon || ''),
+      `[Kitten Pet Care] Booking *${booking.kode_booking}* (${booking.nama_hewan} · ${booking.nama_layanan}) untuk jadwal ${tanggalTampil} pukul ${jamTampil} WIB telah *dibatalkan*.\nAlasan: ${alasan}\n\nLihat status booking:\n${tautanAplikasi(`/pelanggan/status-booking?kode=${encodeURIComponent(booking.kode_booking)}`)}`
+    );
+    void kirimWhatsAppKeAdmin(
+      `[Admin Kitten Pet Care] *BOOKING DIBATALKAN PELANGGAN*\nKode: *${booking.kode_booking}*\nPelanggan: ${booking.nama_lengkap} (${booking.nama_hewan})\nJadwal: ${tanggalTampil} ${jamTampil} WIB\nStatus awal: ${statusSebelumnya}\nAlasan: ${alasan}${catatanVerifikasi ? `\nCatatan:${catatanVerifikasi}` : ''}\n\nCek daftar booking:\n${tautanAplikasi(`/admin/verifikasi-bayar?kode=${encodeURIComponent(booking.kode_booking)}`)}`
+    );
+
+    io.emit('booking:updated');
+    io.emit('notifikasi:updated');
+    if (adminNotif.affectedRows > 0) {
+      res.json({ message: 'Booking berhasil dibatalkan dan notifikasi telah dikirim ke admin.' });
+      return;
+    }
+    res.json({ message: 'Booking berhasil dibatalkan.' });
+  } catch (err) {
+    await safeRollback(conn);
+    res.status(500).json({ message: 'Gagal membatalkan booking.' });
+  } finally {
+    conn.release();
+  }
+}
+
+export async function batalkanReservasiAdmin(
+  req: AuthenticatedRequest,
+  res: Response,
+  io: SocketIOServer
+): Promise<void> {
+  const idReservasi = Number(req.params.id);
+  const rawAlasan = typeof req.body?.alasan === 'string' ? req.body.alasan.trim() : '';
+  if (!Number.isInteger(idReservasi) || idReservasi <= 0) {
+    res.status(400).json({ message: 'ID booking tidak valid.' });
+    return;
+  }
+  if (rawAlasan.length < 3) {
+    res.status(400).json({ message: 'Alasan pembatalan wajib diisi minimal 3 karakter.' });
+    return;
+  }
+  const alasan = rawAlasan.slice(0, 255);
+
+  let conn: PoolConnection;
+  try {
+    conn = await pool.getConnection();
+  } catch {
+    res.status(500).json({ message: 'Gagal membuka koneksi untuk membatalkan booking.' });
+    return;
+  }
+
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query<RowDataPacket[]>(
+      `SELECT r.id_reservasi, r.id_user, r.kode_booking, r.status_pembayaran,
+              r.tanggal_reservasi, r.total_biaya,
+              COALESCE(r.jam_reservasi, js.jam_mulai) AS jam_reservasi,
+              a.id_antrean, a.nomor_antrean, a.status_antrean,
+              u.nama_lengkap, u.no_telepon, h.nama_hewan, l.nama_layanan
+       FROM reservasi r
+       JOIN jadwal_slot js ON js.id_slot = r.id_slot
+       JOIN users u ON u.id_user = r.id_user
+       JOIN hewan h ON h.id_hewan = r.id_hewan
+       JOIN layanan l ON l.id_layanan = r.id_layanan
+       LEFT JOIN antrean a ON a.id_reservasi = r.id_reservasi
+       WHERE r.id_reservasi = ?
+       LIMIT 1 FOR UPDATE`,
+      [idReservasi]
+    );
+
+    if (rows.length === 0) {
+      await conn.rollback();
+      res.status(404).json({ message: 'Booking tidak ditemukan.' });
+      return;
+    }
+
+    const booking = rows[0];
+    const statusSebelumnya = String(booking.status_pembayaran);
+    if (statusSebelumnya === 'Dibatalkan' || statusSebelumnya === 'Kadaluarsa') {
+      await conn.rollback();
+      res.status(409).json({ message: 'Booking ini sudah dibatalkan sebelumnya.' });
+      return;
+    }
+
+    const statusAntrean = booking.status_antrean ? String(booking.status_antrean) : null;
+    if (statusAntrean && ['Dipanggil', 'Sedang Dilayani', 'Selesai'].includes(statusAntrean)) {
+      await conn.rollback();
+      res.status(409).json({
+        message: `Booking dengan status antrean "${statusAntrean}" tidak dapat dibatalkan.`,
+      });
+      return;
+    }
+
+    const [updateResult] = await conn.query<ResultSetHeader>(
+      `UPDATE reservasi
+       SET status_pembayaran = 'Dibatalkan',
+           alasan_pembatalan = ?,
+           dibatalkan_oleh = 'admin',
+           dibatalkan_pada = NOW()
+       WHERE id_reservasi = ? AND status_pembayaran NOT IN ('Dibatalkan', 'Kadaluarsa')`,
+      [alasan, idReservasi]
+    );
+    if (updateResult.affectedRows === 0) {
+      await conn.rollback();
+      res.status(409).json({ message: 'Booking sudah dibatalkan oleh staf lain.' });
+      return;
+    }
+
+    let queueCancelled = false;
+    if (booking.id_antrean && statusAntrean && ['Menunggu', 'Dilewati'].includes(statusAntrean)) {
+      const [queueRes] = await conn.query<ResultSetHeader>(
+        `UPDATE antrean
+         SET status_antrean = 'Dibatalkan'
+         WHERE id_antrean = ? AND status_antrean IN ('Menunggu', 'Dilewati')`,
+        [booking.id_antrean]
+      );
+      queueCancelled = queueRes.affectedRows > 0;
+    }
+
+    await conn.query(
+      `UPDATE perubahan_jadwal_reservasi
+       SET status = 'Ditolak',
+           alasan_penolakan = 'Booking dibatalkan oleh admin.',
+           id_admin = ?,
+           processed_at = NOW()
+       WHERE id_reservasi = ? AND status = 'Menunggu Verifikasi'`,
+      [req.user!.id_user, idReservasi]
+    );
+
+    const tanggalTampil = formatTanggalDb(booking.tanggal_reservasi).split('-').reverse().join('-');
+    const jamTampil = String(booking.jam_reservasi || '').slice(0, 5);
+    const refundNote =
+      statusSebelumnya === 'Lunas'
+        ? ' Karena pembayaran sudah lunas, silakan hubungi klinik untuk proses refund atau penjadwalan ulang.'
+        : '';
+
+    const pesanPelanggan =
+      `Booking ${booking.kode_booking} (${booking.nama_hewan} · ${booking.nama_layanan}) untuk jadwal ` +
+      `${tanggalTampil} pukul ${jamTampil} WIB dibatalkan oleh admin klinik. Alasan: ${alasan}.${refundNote}`;
+
+    await conn.query(
+      `INSERT INTO notifikasi (id_user, judul, pesan, tipe)
+       VALUES (?, 'Booking dibatalkan oleh admin', ?, 'Reservasi')`,
+      [booking.id_user, pesanPelanggan]
+    );
+
+    await conn.commit();
+
+    void kirimWhatsApp(
+      String(booking.no_telepon || ''),
+      `[Kitten Pet Care] *BOOKING DIBATALKAN*\nBooking *${booking.kode_booking}* (${booking.nama_hewan} · ${booking.nama_layanan}) untuk jadwal ${tanggalTampil} pukul ${jamTampil} WIB dibatalkan oleh admin klinik.\nAlasan: ${alasan}${refundNote ? `\n\n${refundNote.trim()}` : ''}\n\nLihat status booking:\n${tautanAplikasi(`/pelanggan/status-booking?kode=${encodeURIComponent(booking.kode_booking)}`)}`
+    );
+
+    if (queueCancelled) io.emit('antrean:updated', { changed: true });
+    io.emit('booking:updated');
+    io.emit('notifikasi:updated');
+    res.json({
+      message: queueCancelled
+        ? 'Booking dan tiket antrean dibatalkan. Notifikasi WhatsApp telah dikirim ke pelanggan.'
+        : 'Booking dibatalkan. Notifikasi WhatsApp telah dikirim ke pelanggan.',
+    });
+  } catch (err) {
+    await safeRollback(conn);
+    res.status(500).json({ message: 'Gagal membatalkan booking.' });
   } finally {
     conn.release();
   }

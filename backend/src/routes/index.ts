@@ -24,6 +24,8 @@ import {
   updateHewan,
 } from '../controllers/hewanController';
 import {
+  batalkanReservasiAdmin,
+  batalkanReservasiSaya,
   createReservasi,
   createPerubahanJadwalReservasi,
   getBuktiTransfer,
@@ -148,6 +150,9 @@ export function createApiRouter(io: SocketIOServer): Router {
   router.post('/reservasi/:id/perubahan-jadwal', asyncHandler(authenticate), requireRole('pelanggan'), asyncHandler((req, res) =>
     createPerubahanJadwalReservasi(req, res, io)
   ));
+  router.patch('/reservasi/:id/batal', asyncHandler(authenticate), requireRole('pelanggan'), asyncHandler((req, res) =>
+    batalkanReservasiSaya(req, res, io)
+  ));
   router.post(
     '/reservasi/:id/bukti',
     asyncHandler(authenticate),
@@ -190,6 +195,9 @@ export function createApiRouter(io: SocketIOServer): Router {
   ));
   router.patch('/admin/reservasi/:id/verifikasi', asyncHandler(authenticate), requireRole('admin_kasir'), asyncHandler((req, res) =>
     verifikasiReservasi(req, res, io)
+  ));
+  router.patch('/admin/reservasi/:id/batal', asyncHandler(authenticate), requireRole('admin_kasir'), asyncHandler((req, res) =>
+    batalkanReservasiAdmin(req, res, io)
   ));
 
   router.post('/antrean/walk-in', asyncHandler(authenticate), requireRole('admin_kasir'), asyncHandler((req, res) =>

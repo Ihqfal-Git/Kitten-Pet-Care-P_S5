@@ -125,6 +125,8 @@ export interface ReservasiItem {
   alasan_penolakan_jadwal?: string | null;
   batas_pembayaran_ms?: number | string;
   alasan_pembatalan?: string | null;
+  dibatalkan_oleh?: 'pelanggan' | 'admin' | 'sistem' | null;
+  dibatalkan_pada?: string | null;
   pengingat_admin_terkirim?: boolean | number;
   created_at: string;
 }
