@@ -3659,16 +3659,16 @@ textarea:focus-visible {
 }
 
 .auth-google-section {
-  margin: 0 0 1.2rem;
+  margin: 0 0 0.25rem;
 }
 
 .auth-divider {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  margin: 1.15rem 0;
+  gap: 0.75rem;
+  margin: 1rem 0 1.15rem;
   color: var(--color-text-muted);
-  font-size: 0.88rem;
+  font-size: 0.84rem;
 }
 
 .auth-divider::before,
@@ -3681,11 +3681,67 @@ textarea:focus-visible {
 
 .auth-google-button {
   display: flex;
-  min-height: 42px;
+  width: 100%;
+  min-height: 44px;
   justify-content: center;
   align-items: center;
   color: var(--color-text-muted);
   font-size: 0.9rem;
+}
+
+.auth-google-linked {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0 0 1.15rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid #a7f3d0;
+  border-radius: 12px;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.auth-google-linked svg {
+  flex: 0 0 auto;
+}
+
+.auth-google-linked div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.auth-google-linked strong {
+  font-size: 0.9rem;
+  line-height: 1.3;
+  color: #064e3b;
+}
+
+.auth-google-linked span {
+  font-size: 0.82rem;
+  color: #047857;
+  overflow-wrap: anywhere;
+}
+
+.auth-google-back {
+  display: block;
+  width: 100%;
+  margin-top: 0.85rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-google-back:hover:not(:disabled) {
+  color: #9d174d;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .auth-provider-loading {

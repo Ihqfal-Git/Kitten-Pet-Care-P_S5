@@ -682,12 +682,12 @@ export function AuthPage() {
   const [authConfigLoading, setAuthConfigLoading] = useState(true);
   const [authConfigError, setAuthConfigError] = useState('');
   const [googleButtonLoading, setGoogleButtonLoading] = useState(false);
+  const [pendingGoogle, setPendingGoogle] = useState<{
+    credential: string;
+    email: string;
+    nama_lengkap: string;
+  } | null>(null);
   const googleButtonRef = useRef<HTMLDivElement>(null);
-  const googleModeRef = useRef(mode);
-  const googlePhoneRef = useRef(telepon);
-
-  googleModeRef.current = mode;
-  googlePhoneRef.current = telepon;
 
   useEffect(() => {
     let active = true;
@@ -749,18 +749,59 @@ export function AuthPage() {
       const res = await fetch('/api/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          credential,
-          no_telepon: googleModeRef.current === 'register' ? googlePhoneRef.current : '',
-        }),
+        body: JSON.stringify({ credential }),
       });
       const data = await readAuthResponse(res);
       if (!res.ok) {
         if (data.code === 'PHONE_REQUIRED') {
-          throw new Error('Akun Google ini belum terdaftar. Pilih Daftar Pelanggan Baru, isi nomor WhatsApp, lalu lanjutkan dengan Google.');
+          const profileEmail = typeof data.profile?.email === 'string' ? data.profile.email : '';
+          const profileName = typeof data.profile?.nama_lengkap === 'string' ? data.profile.nama_lengkap : '';
+          setPendingGoogle({
+            credential,
+            email: profileEmail,
+            nama_lengkap: profileName,
+          });
+          setNama((prev) => prev || profileName);
+          setMode('register');
+          setMessage(null);
+          return;
         }
         throw new Error(data.message || 'Google Sign-In belum berhasil.');
       }
+      setPendingGoogle(null);
+      setSession(data.token, data.user);
+      navigate(data.user.role === 'pelanggan' ? '/pelanggan/dashboard' : '/admin/dashboard');
+    } catch (error) {
+      setMessage({ type: 'error', text: String((error as Error).message) });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCompleteGoogleRegister = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pendingGoogle) return;
+    setMessage(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          credential: pendingGoogle.credential,
+          nama_lengkap: nama.trim() || pendingGoogle.nama_lengkap,
+          no_telepon: telepon.trim(),
+          alamat: alamat.trim(),
+        }),
+      });
+      const data = await readAuthResponse(res);
+      if (!res.ok) {
+        if (res.status === 401) {
+          setPendingGoogle(null);
+        }
+        throw new Error(data.message || 'Pendaftaran dengan Google belum berhasil.');
+      }
+      setPendingGoogle(null);
       setSession(data.token, data.user);
       navigate(data.user.role === 'pelanggan' ? '/pelanggan/dashboard' : '/admin/dashboard');
     } catch (error) {
@@ -773,7 +814,7 @@ export function AuthPage() {
   useEffect(() => {
     const clientId = authConfig?.googleClientId;
     const button = googleButtonRef.current;
-    if (!clientId || !button) return;
+    if (!clientId || !button || pendingGoogle) return;
 
     let active = true;
     setGoogleButtonLoading(true);
@@ -791,7 +832,7 @@ export function AuthPage() {
         size: 'large',
         text: mode === 'register' ? 'signup_with' : 'signin_with',
         shape: 'rectangular',
-        width: Math.min(380, googleButtonRef.current.clientWidth),
+        width: Math.max(240, Math.min(400, googleButtonRef.current.clientWidth || 380)),
       });
       setGoogleButtonLoading(false);
     };
@@ -822,7 +863,7 @@ export function AuthPage() {
     return () => {
       active = false;
     };
-  }, [authConfig?.googleClientId, mode]);
+  }, [authConfig?.googleClientId, mode, pendingGoogle]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -897,9 +938,11 @@ export function AuthPage() {
 
   const googleAuthBlock = authConfig?.googleEnabled && !authConfigError ? (
     <div className="auth-google-section">
-      <div className="auth-divider"><span>atau lanjut dengan</span></div>
       <div className="auth-google-button" ref={googleButtonRef}>
         {googleButtonLoading && <span role="status">Memuat tombol Google...</span>}
+      </div>
+      <div className="auth-divider">
+        <span>{mode === 'login' ? 'atau masuk dengan email' : 'atau daftar dengan email'}</span>
       </div>
     </div>
   ) : null;
@@ -955,123 +998,207 @@ export function AuthPage() {
         </aside>
 
         <div className="auth-form-panel">
-          <div className="auth-mode-switch" role="tablist" aria-label="Pilih akses portal">
-            <span
-              className={`auth-mode-switch__thumb ${mode === 'register' ? 'is-register' : ''}`}
-              aria-hidden="true"
-            />
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              className={`auth-mode-switch__button ${mode === 'login' ? 'is-active' : ''}`}
-              onClick={() => {
-                setMode('login');
-                setMessage(null);
-                setPasswordVisible(false);
-                setConfirmPasswordVisible(false);
-                setConfirmPassword('');
-              }}
-            >
-              Masuk
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              className={`auth-mode-switch__button ${mode === 'register' ? 'is-active' : ''}`}
-              onClick={() => {
-                setMode('register');
-                setMessage(null);
-                setPasswordVisible(false);
-                setConfirmPasswordVisible(false);
-                setConfirmPassword('');
-              }}
-            >
-              Daftar pelanggan
-            </button>
-          </div>
-
-          <div key={mode} className="auth-panel-content">
-            <h1 className="auth-title">{mode === 'login' ? 'Selamat datang kembali' : 'Buat akun pelanggan'}</h1>
-            <p className="auth-intro">
-              {mode === 'login'
-                ? 'Masuk untuk melihat jadwal dan perawatan kucingmu.'
-                : 'Daftar untuk mengatur kunjungan dan data kucingmu.'}
-            </p>
-
-            {mode === 'login' && googleAuthBlock}
-
-            {mode === 'register' && authConfigError && (
-              <div className="auth-config-note" role="status">
-                <TriangleAlert size={18} aria-hidden="true" />
-                <span>{authConfigError}</span>
-              </div>
-            )}
-
-            {message && (
-              <div
-                className={`auth-message ${message.type === 'error' ? 'is-error' : 'is-success'}`}
-                role={message.type === 'error' ? 'alert' : 'status'}
-                aria-live="polite"
-              >
-                {message.type === 'error'
-                  ? <TriangleAlert size={18} aria-hidden="true" />
-                  : <CheckCircle2 size={18} aria-hidden="true" />}
-                <span>{message.text}</span>
-              </div>
-            )}
-            {allowResend && mode === 'login' && (
+          {!pendingGoogle && (
+            <div className="auth-mode-switch" role="tablist" aria-label="Pilih akses portal">
+              <span
+                className={`auth-mode-switch__thumb ${mode === 'register' ? 'is-register' : ''}`}
+                aria-hidden="true"
+              />
               <button
-                className="auth-resend"
                 type="button"
-                onClick={handleResendVerification}
-                disabled={resending || !email}
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={`auth-mode-switch__button ${mode === 'login' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setMode('login');
+                  setMessage(null);
+                  setPasswordVisible(false);
+                  setConfirmPasswordVisible(false);
+                  setConfirmPassword('');
+                }}
               >
-                <RefreshCw size={17} aria-hidden="true" />
-                {resending ? 'Mengirim ulang...' : 'Kirim ulang tautan verifikasi'}
+                Masuk
               </button>
-            )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={`auth-mode-switch__button ${mode === 'register' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setMode('register');
+                  setMessage(null);
+                  setPasswordVisible(false);
+                  setConfirmPasswordVisible(false);
+                  setConfirmPassword('');
+                }}
+              >
+                Daftar pelanggan
+              </button>
+            </div>
+          )}
 
-            <form onSubmit={handleSubmit}>
-              {mode === 'register' && (
-                <>
-                  <div className="form-field">
-                    <label htmlFor="reg-nama">Nama lengkap</label>
-                    <input
-                      id="reg-nama"
-                      value={nama}
-                      onChange={(e) => setNama(e.target.value)}
-                      placeholder="Nama sesuai identitas"
-                      autoComplete="name"
-                      required
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="reg-telp">Nomor WhatsApp</label>
-                    <input
-                      id="reg-telp"
-                      type="tel"
-                      value={telepon}
-                      onChange={(e) => setTelepon(e.target.value)}
-                      placeholder="0812xxxxxxxx"
-                      autoComplete="tel"
-                      required
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="reg-alamat">Alamat domisili <span>(opsional)</span></label>
-                    <input
-                      id="reg-alamat"
-                      value={alamat}
-                      onChange={(e) => setAlamat(e.target.value)}
-                      placeholder="Jalan, kelurahan, kota"
-                      autoComplete="street-address"
-                    />
-                  </div>
-                  {googleAuthBlock}
-                </>
+          {pendingGoogle ? (
+            <div key="google-complete" className="auth-panel-content">
+              <h1 className="auth-title">Lengkapi data akun</h1>
+              <p className="auth-intro">
+                Satu langkah lagi — isi nomor WhatsApp aktif untuk menyelesaikan pendaftaran pelanggan.
+              </p>
+
+              <div className="auth-google-linked" role="status">
+                <CheckCircle2 size={18} aria-hidden="true" />
+                <div>
+                  <strong>{pendingGoogle.nama_lengkap || 'Akun Google'}</strong>
+                  <span>{pendingGoogle.email}</span>
+                </div>
+              </div>
+
+              {message && (
+                <div
+                  className={`auth-message ${message.type === 'error' ? 'is-error' : 'is-success'}`}
+                  role={message.type === 'error' ? 'alert' : 'status'}
+                  aria-live="polite"
+                >
+                  {message.type === 'error'
+                    ? <TriangleAlert size={18} aria-hidden="true" />
+                    : <CheckCircle2 size={18} aria-hidden="true" />}
+                  <span>{message.text}</span>
+                </div>
               )}
+
+              <form onSubmit={handleCompleteGoogleRegister}>
+                <div className="form-field">
+                  <label htmlFor="g-nama">Nama lengkap</label>
+                  <input
+                    id="g-nama"
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    placeholder="Nama sesuai identitas"
+                    autoComplete="name"
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="g-telp">Nomor WhatsApp</label>
+                  <input
+                    id="g-telp"
+                    type="tel"
+                    inputMode="tel"
+                    value={telepon}
+                    onChange={(e) => setTelepon(e.target.value)}
+                    placeholder="0812xxxxxxxx"
+                    autoComplete="tel"
+                    autoFocus
+                    required
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="g-alamat">Alamat domisili <span>(opsional)</span></label>
+                  <input
+                    id="g-alamat"
+                    value={alamat}
+                    onChange={(e) => setAlamat(e.target.value)}
+                    placeholder="Jalan, kelurahan, kota"
+                    autoComplete="street-address"
+                  />
+                </div>
+
+                <button className="btn-primary auth-submit" type="submit" disabled={submitting}>
+                  {submitting ? 'Menyimpan akun...' : 'Selesaikan pendaftaran'}
+                </button>
+              </form>
+
+              <button
+                type="button"
+                className="auth-google-back"
+                disabled={submitting}
+                onClick={() => {
+                  setPendingGoogle(null);
+                  setMessage(null);
+                }}
+              >
+                Gunakan akun Google lain
+              </button>
+            </div>
+          ) : (
+            <div key={mode} className="auth-panel-content">
+              <h1 className="auth-title">{mode === 'login' ? 'Selamat datang kembali' : 'Buat akun pelanggan'}</h1>
+              <p className="auth-intro">
+                {mode === 'login'
+                  ? 'Masuk untuk melihat jadwal dan perawatan kucingmu.'
+                  : 'Daftar cepat dengan Google atau lengkapi formulir di bawah.'}
+              </p>
+
+              {googleAuthBlock}
+
+              {mode === 'register' && authConfigError && (
+                <div className="auth-config-note" role="status">
+                  <TriangleAlert size={18} aria-hidden="true" />
+                  <span>{authConfigError}</span>
+                </div>
+              )}
+
+              {message && (
+                <div
+                  className={`auth-message ${message.type === 'error' ? 'is-error' : 'is-success'}`}
+                  role={message.type === 'error' ? 'alert' : 'status'}
+                  aria-live="polite"
+                >
+                  {message.type === 'error'
+                    ? <TriangleAlert size={18} aria-hidden="true" />
+                    : <CheckCircle2 size={18} aria-hidden="true" />}
+                  <span>{message.text}</span>
+                </div>
+              )}
+              {allowResend && mode === 'login' && (
+                <button
+                  className="auth-resend"
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resending || !email}
+                >
+                  <RefreshCw size={17} aria-hidden="true" />
+                  {resending ? 'Mengirim ulang...' : 'Kirim ulang tautan verifikasi'}
+                </button>
+              )}
+
+              <form onSubmit={handleSubmit}>
+                {mode === 'register' && (
+                  <>
+                    <div className="form-field">
+                      <label htmlFor="reg-nama">Nama lengkap</label>
+                      <input
+                        id="reg-nama"
+                        value={nama}
+                        onChange={(e) => setNama(e.target.value)}
+                        placeholder="Nama sesuai identitas"
+                        autoComplete="name"
+                        required
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="reg-telp">Nomor WhatsApp</label>
+                      <input
+                        id="reg-telp"
+                        type="tel"
+                        value={telepon}
+                        onChange={(e) => setTelepon(e.target.value)}
+                        placeholder="0812xxxxxxxx"
+                        autoComplete="tel"
+                        required
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="reg-alamat">Alamat domisili <span>(opsional)</span></label>
+                      <input
+                        id="reg-alamat"
+                        value={alamat}
+                        onChange={(e) => setAlamat(e.target.value)}
+                        placeholder="Jalan, kelurahan, kota"
+                        autoComplete="street-address"
+                      />
+                    </div>
+                  </>
+                )}
 
               <div className="form-field">
                 <label htmlFor="auth-email">Email</label>
@@ -1156,6 +1283,7 @@ export function AuthPage() {
 
             {authConfigLoading && <p className="auth-provider-loading" role="status">Memuat opsi masuk...</p>}
           </div>
+          )}
         </div>
       </div>
     </section>

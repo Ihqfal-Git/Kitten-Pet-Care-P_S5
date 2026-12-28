@@ -284,6 +284,8 @@ export async function kirimUlangVerifikasiEmail(req: Request, res: Response): Pr
 export async function loginDenganGoogle(req: Request, res: Response): Promise<void> {
   const credential = typeof req.body.credential === 'string' ? req.body.credential : '';
   const phone = typeof req.body.no_telepon === 'string' ? req.body.no_telepon.trim() : '';
+  const alamat = typeof req.body.alamat === 'string' ? req.body.alamat.trim().slice(0, 255) : '';
+  const customName = typeof req.body.nama_lengkap === 'string' ? req.body.nama_lengkap.trim().slice(0, 100) : '';
   if (!GOOGLE_CLIENT_ID) {
     res.status(503).json({ message: 'Google Sign-In belum dikonfigurasi.' });
     return;
@@ -337,7 +339,11 @@ export async function loginDenganGoogle(req: Request, res: Response): Promise<vo
           await conn.rollback();
           res.status(422).json({
             code: 'PHONE_REQUIRED',
-            message: 'Lengkapi nomor WhatsApp untuk membuat akun pelanggan melalui Google.',
+            message: 'Lengkapi nomor WhatsApp untuk menyelesaikan pendaftaran dengan Google.',
+            profile: {
+              email,
+              nama_lengkap: name.slice(0, 100),
+            },
           });
           return;
         }
@@ -350,12 +356,13 @@ export async function loginDenganGoogle(req: Request, res: Response): Promise<vo
           res.status(409).json({ message: 'Nomor WhatsApp sudah dipakai akun lain.' });
           return;
         }
+        const finalName = (customName || name).slice(0, 100);
         const passwordHash = await bcrypt.hash(crypto.randomBytes(48).toString('hex'), 10);
         const noMember = `MBR-${tanggalHariIniWib().slice(0, 4)}-${crypto.randomInt(1000, 10000)}`;
         const [created] = await conn.query<ResultSetHeader>(
-          `INSERT INTO users (nama_lengkap, email, password, no_telepon, role, no_member, email_verified)
-           VALUES (?, ?, ?, ?, 'pelanggan', ?, TRUE)`,
-          [name.slice(0, 100), email, passwordHash, phone, noMember]
+          `INSERT INTO users (nama_lengkap, email, password, no_telepon, alamat, role, no_member, email_verified)
+           VALUES (?, ?, ?, ?, ?, 'pelanggan', ?, TRUE)`,
+          [finalName, email, passwordHash, phone, alamat || null, noMember]
         );
         const [createdRows] = await conn.query<UserRow[]>(
           'SELECT * FROM users WHERE id_user = ? LIMIT 1',
