@@ -1944,7 +1944,13 @@ export function AdminAntreanPage() {
                     <BellRing size={14} aria-hidden="true" />
                     {item.jumlah_panggilan > 0
                       ? `${item.jumlah_panggilan} kali dipanggil`
-                      : 'Belum dipanggil'}
+                      : item.status_antrean === 'Sedang Dilayani'
+                        ? 'Sudah dipanggil & dilayani'
+                        : item.status_antrean === 'Selesai'
+                          ? 'Kunjungan selesai'
+                          : item.waktu_panggil
+                            ? 'Sudah dipanggil'
+                            : 'Belum dipanggil'}
                   </span>
                 </div>
                 <span

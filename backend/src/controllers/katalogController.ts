@@ -116,6 +116,7 @@ export async function getJadwalSlotTersedia(req: Request, res: Response): Promis
       return `${hours}:${remainingMinutes}:00`;
     };
     const today = tanggalHariIniWib();
+    const tanggalLewat = tanggal < today;
     const menitSekarang = tanggal === today ? toMinutes(jamSekarangWib()) : -1;
     const slots = jadwal.flatMap((slot) => {
       const mulai = toMinutes(slot.jam_mulai);
@@ -123,7 +124,7 @@ export async function getJadwalSlotTersedia(req: Request, res: Response): Promis
       const hourlySlots = [];
       for (let jam = Math.ceil(mulai / 60) * 60; jam + 60 <= selesai; jam += 60) {
         const jamMulai = Math.floor(jam / 60);
-        const sudahLewat = menitSekarang >= 0 && jam <= menitSekarang;
+        const sudahLewat = tanggalLewat || (menitSekarang >= 0 && jam <= menitSekarang);
         const tersedia = !sudahLewat && !jamTerisi.has(jamMulai);
         hourlySlots.push({
           id_slot: slot.id_slot,
