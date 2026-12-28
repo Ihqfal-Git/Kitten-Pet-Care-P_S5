@@ -1,6 +1,12 @@
 node_modules/
 dist/
 uploads/
+backend/private_uploads/
+private_uploads/
 .env
+.env.*
+!.env.example
+*.dump
+*.bak
 *.tsbuildinfo
 database/backups/
