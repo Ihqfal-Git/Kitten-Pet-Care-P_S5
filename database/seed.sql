@@ -1,17 +1,5 @@
--- Data Awal (Seed) Kitten Pet Care — idempoten (aman dijalankan berulang)
+-- Data katalog awal Kitten Pet Care, idempoten untuk lingkungan pengembangan.
 USE kitten_pet_care;
-
--- Password default contoh: "password123" (hash bcrypt)
-INSERT INTO users (nama_lengkap, email, password, no_telepon, alamat, role, no_member, kode_pegawai, no_sip)
-VALUES
-  ('drh. Marzha', 'dokter@kittenpetcare.id', '$2a$10$JCsiAJXDlkiJY3cXq1w9CuX2iBic5i9LoCSGRIieRbpWzyQAZUsoS', '085256928709', 'Jl. Dr. Moh. Hatta No. 37, Pasar Ambacang, Kuranji, Padang', 'dokter', NULL, 'PEG-001', 'SIP.DRH/PDG/2020/001'),
-  ('Staf Admin & Kasir', 'kasir@kittenpetcare.id', '$2a$10$JCsiAJXDlkiJY3cXq1w9CuX2iBic5i9LoCSGRIieRbpWzyQAZUsoS', '085142251021', 'Jl. Dr. Moh. Hatta No. 37, Pasar Ambacang, Kuranji, Padang', 'admin_kasir', NULL, 'PEG-002', NULL),
-  ('Pelanggan Contoh', 'pelanggan@kittenpetcare.id', '$2a$10$JCsiAJXDlkiJY3cXq1w9CuX2iBic5i9LoCSGRIieRbpWzyQAZUsoS', '081234567890', 'Kota Padang', 'pelanggan', 'MBR-2026-001', NULL, NULL)
-ON DUPLICATE KEY UPDATE
-  password = VALUES(password),
-  role = VALUES(role),
-  kode_pegawai = VALUES(kode_pegawai),
-  no_sip = VALUES(no_sip);
 
 INSERT INTO kategori (nama_kategori, tipe, deskripsi)
 SELECT s.nama_kategori, s.tipe, s.deskripsi

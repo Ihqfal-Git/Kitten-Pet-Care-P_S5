@@ -37,7 +37,3 @@ ALTER TABLE transaksi
 ALTER TABLE transaksi
   MODIFY COLUMN status_pembayaran ENUM('Lunas', 'Belum Lunas', 'Dibatalkan') NOT NULL DEFAULT 'Lunas';
 
--- 5. Perbarui hash password akun seed agar cocok dengan "password123"
-UPDATE users
-SET password = '$2a$10$JCsiAJXDlkiJY3cXq1w9CuX2iBic5i9LoCSGRIieRbpWzyQAZUsoS'
-WHERE email IN ('dokter@kittenpetcare.id', 'kasir@kittenpetcare.id', 'pelanggan@kittenpetcare.id');

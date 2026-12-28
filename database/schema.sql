@@ -1,4 +1,4 @@
--- Skema Basis Data Relasional Fisik (12 Tabel Inti 3NF)
+-- Skema Basis Data Relasional Fisik
 -- Sistem Informasi Pelayanan Terpadu dan Manajemen Antrean - Kitten Pet Care
 -- Engine: MySQL 8.0+ / MariaDB 10.5+ (InnoDB)
 
@@ -8,7 +8,7 @@ CREATE DATABASE IF NOT EXISTS kitten_pet_care
 
 USE kitten_pet_care;
 
--- 1. Tabel users (Single User Identity: 'pelanggan', 'admin_kasir' & 'dokter')
+-- 1. Tabel users (Single User Identity: 'pelanggan' & 'admin_kasir')
 CREATE TABLE IF NOT EXISTS users (
   id_user INT AUTO_INCREMENT PRIMARY KEY,
   nama_lengkap VARCHAR(100) NOT NULL,
@@ -16,15 +16,35 @@ CREATE TABLE IF NOT EXISTS users (
   password VARCHAR(255) NOT NULL,
   no_telepon VARCHAR(20) NOT NULL UNIQUE,
   alamat TEXT NULL,
-  role ENUM('pelanggan', 'admin_kasir', 'dokter') NOT NULL DEFAULT 'pelanggan',
+  role ENUM('pelanggan', 'admin_kasir') NOT NULL DEFAULT 'pelanggan',
   no_member VARCHAR(30) NULL,
   total_kunjungan INT NOT NULL DEFAULT 0,
   kode_pegawai VARCHAR(30) NULL,
   no_sip VARCHAR(50) NULL,
   status_aktif BOOLEAN NOT NULL DEFAULT TRUE,
+  email_verified BOOLEAN NOT NULL DEFAULT TRUE,
+  token_version INT UNSIGNED NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_users_telepon (no_telepon),
   INDEX idx_users_role (role)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+  id_token BIGINT AUTO_INCREMENT PRIMARY KEY,
+  id_user INT NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_email_verification_expiry (expires_at),
+  CONSTRAINT fk_email_verification_user FOREIGN KEY (id_user) REFERENCES users(id_user)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS auth_rate_limit_buckets (
+  bucket_key CHAR(64) NOT NULL PRIMARY KEY,
+  request_count INT UNSIGNED NOT NULL,
+  reset_at_ms BIGINT UNSIGNED NOT NULL,
+  INDEX idx_auth_rate_limit_reset (reset_at_ms)
 ) ENGINE=InnoDB;
 
 -- 2. Tabel hewan (Pasien Kucing)
@@ -33,6 +53,7 @@ CREATE TABLE IF NOT EXISTS hewan (
   id_user INT NOT NULL,
   nama_hewan VARCHAR(50) NOT NULL,
   jenis_hewan VARCHAR(30) NOT NULL DEFAULT 'Kucing',
+  foto_hewan VARCHAR(255) NULL,
   ras VARCHAR(50) NULL,
   jenis_kelamin ENUM('Jantan', 'Betina') NOT NULL,
   tanggal_lahir DATE NULL,
@@ -47,9 +68,11 @@ CREATE TABLE IF NOT EXISTS notifikasi (
   id_user INT NOT NULL,
   judul VARCHAR(100) NOT NULL,
   pesan TEXT NOT NULL,
-  tipe ENUM('Info', 'Pengingat', 'Antrean', 'Pembayaran') NOT NULL DEFAULT 'Info',
+  tipe ENUM('Info', 'Pengingat', 'Antrean', 'Pembayaran', 'Reservasi') NOT NULL DEFAULT 'Info',
   status_baca BOOLEAN NOT NULL DEFAULT FALSE,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notifikasi_user_id (id_user, id_notifikasi),
+  INDEX idx_notifikasi_user_baca (id_user, status_baca),
   CONSTRAINT fk_notifikasi_user FOREIGN KEY (id_user) REFERENCES users(id_user) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -82,6 +105,7 @@ CREATE TABLE IF NOT EXISTS produk (
   stok INT NOT NULL DEFAULT 0,
   satuan VARCHAR(20) NOT NULL DEFAULT 'pcs',
   deskripsi TEXT NULL,
+  foto_produk VARCHAR(255) NULL,
   status_aktif BOOLEAN NOT NULL DEFAULT TRUE,
   CONSTRAINT fk_produk_kategori FOREIGN KEY (id_kategori) REFERENCES kategori(id_kategori) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
@@ -104,7 +128,9 @@ CREATE TABLE IF NOT EXISTS reservasi (
   id_slot INT NOT NULL,
   id_layanan INT NOT NULL,
   tanggal_reservasi DATE NOT NULL,
+  jam_reservasi TIME NULL,
   keluhan_awal TEXT NULL,
+  foto_kondisi VARCHAR(255) NULL,
   total_biaya DECIMAL(12,2) NOT NULL,
   bukti_transfer VARCHAR(255) NULL,
   bank_pengirim VARCHAR(50) NULL,
@@ -113,10 +139,36 @@ CREATE TABLE IF NOT EXISTS reservasi (
   status_pembayaran ENUM('Menunggu Pembayaran', 'Menunggu Verifikasi', 'Lunas', 'Ditolak', 'Kadaluarsa') NOT NULL DEFAULT 'Menunggu Pembayaran',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_reservasi_tanggal (tanggal_reservasi),
+  INDEX idx_reservasi_tanggal_jam (tanggal_reservasi, jam_reservasi),
   CONSTRAINT fk_reservasi_user FOREIGN KEY (id_user) REFERENCES users(id_user) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_reservasi_hewan FOREIGN KEY (id_hewan) REFERENCES hewan(id_hewan) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_reservasi_slot FOREIGN KEY (id_slot) REFERENCES jadwal_slot(id_slot) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_reservasi_layanan FOREIGN KEY (id_layanan) REFERENCES layanan(id_layanan) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- 8a. Riwayat permintaan perubahan jadwal reservasi
+CREATE TABLE IF NOT EXISTS perubahan_jadwal_reservasi (
+  id_perubahan_jadwal INT AUTO_INCREMENT PRIMARY KEY,
+  id_reservasi INT NOT NULL,
+  id_user INT NOT NULL,
+  id_slot_awal INT NOT NULL,
+  tanggal_awal DATE NOT NULL,
+  jam_awal TIME NOT NULL,
+  id_slot_baru INT NOT NULL,
+  tanggal_baru DATE NOT NULL,
+  jam_baru TIME NOT NULL,
+  status ENUM('Menunggu Verifikasi', 'Disetujui', 'Ditolak') NOT NULL DEFAULT 'Menunggu Verifikasi',
+  alasan_penolakan TEXT NULL,
+  id_admin INT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  processed_at DATETIME NULL,
+  INDEX idx_perubahan_jadwal_status (status, created_at),
+  INDEX idx_perubahan_jadwal_reservasi (id_reservasi, id_perubahan_jadwal),
+  CONSTRAINT fk_perubahan_jadwal_reservasi FOREIGN KEY (id_reservasi) REFERENCES reservasi(id_reservasi) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_perubahan_jadwal_user FOREIGN KEY (id_user) REFERENCES users(id_user) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_perubahan_jadwal_admin FOREIGN KEY (id_admin) REFERENCES users(id_user) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT fk_perubahan_jadwal_slot_awal FOREIGN KEY (id_slot_awal) REFERENCES jadwal_slot(id_slot) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_perubahan_jadwal_slot_baru FOREIGN KEY (id_slot_baru) REFERENCES jadwal_slot(id_slot) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- 9. Tabel antrean (Dual Queue: 'medis' DR-xx & 'grooming' GR-xx, mendukung Walk-In)
@@ -129,6 +181,8 @@ CREATE TABLE IF NOT EXISTS antrean (
   jenis_antrean ENUM('medis', 'grooming') NOT NULL,
   tanggal_antrean DATE NOT NULL,
   waktu_panggil TIME NULL,
+  jumlah_panggilan SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  panggilan_terakhir DATETIME NULL,
   status_antrean ENUM('Menunggu', 'Dipanggil', 'Sedang Dilayani', 'Selesai', 'Dilewati') NOT NULL DEFAULT 'Menunggu',
   INDEX idx_antrean_tanggal_nomor (tanggal_antrean, nomor_antrean),
   UNIQUE KEY uq_antrean_reservasi (id_reservasi),
@@ -171,6 +225,7 @@ CREATE TABLE IF NOT EXISTS transaksi (
   status_pembayaran ENUM('Lunas', 'Belum Lunas', 'Dibatalkan') NOT NULL DEFAULT 'Lunas',
   INDEX idx_transaksi_tanggal (tanggal_transaksi),
   UNIQUE KEY uq_transaksi_reservasi (id_reservasi),
+  UNIQUE KEY uq_transaksi_pelayanan (id_pelayanan),
   CONSTRAINT fk_transaksi_pelanggan FOREIGN KEY (id_user_pelanggan) REFERENCES users(id_user) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_transaksi_kasir FOREIGN KEY (id_user_kasir) REFERENCES users(id_user) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_transaksi_pelayanan FOREIGN KEY (id_pelayanan) REFERENCES pelayanan(id_pelayanan) ON DELETE SET NULL ON UPDATE CASCADE,
@@ -187,7 +242,20 @@ CREATE TABLE IF NOT EXISTS detail_transaksi (
   harga_satuan DECIMAL(12,2) NOT NULL,
   subtotal DECIMAL(12,2) NOT NULL,
   CONSTRAINT fk_detail_transaksi FOREIGN KEY (id_transaksi) REFERENCES transaksi(id_transaksi) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT fk_detail_layanan FOREIGN KEY (id_layanan) REFERENCES layanan(id_layanan) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT fk_detail_produk FOREIGN KEY (id_produk) REFERENCES produk(id_produk) ON DELETE SET NULL ON UPDATE CASCADE
+  CONSTRAINT fk_detail_layanan FOREIGN KEY (id_layanan) REFERENCES layanan(id_layanan) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT fk_detail_produk FOREIGN KEY (id_produk) REFERENCES produk(id_produk) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- 13. Tabel pengaturan pembayaran klinik
+CREATE TABLE IF NOT EXISTS konfigurasi_pembayaran (
+  id_pengaturan TINYINT UNSIGNED NOT NULL PRIMARY KEY DEFAULT 1,
+  nama_bank VARCHAR(80) NOT NULL,
+  nomor_rekening VARCHAR(80) NOT NULL,
+  atas_nama VARCHAR(100) NOT NULL,
+  nama_ewallet VARCHAR(40) NOT NULL,
+  nomor_ewallet VARCHAR(80) NOT NULL,
+  atas_nama_ewallet VARCHAR(100) NOT NULL,
+  qris_image_url VARCHAR(255) NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
