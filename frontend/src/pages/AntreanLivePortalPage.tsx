@@ -1,40 +1,46 @@
-import { AntreanLiveBoard, useAntreanLive } from '../components/AntreanLiveBoard';
+import { AdminAntreanLiveBoard, AntreanLiveBoard, useAntreanAdminLive, useAntreanLive } from '../components/AntreanLiveBoard';
+import { useAuth } from '../context/AuthContext';
 
-// Antrean live untuk pelanggan & dokter di dalam portal (sidebar tetap terlihat).
-export function AntreanLivePortalPage() {
+function AdminAntreanLiveSection() {
+  const { authHeaders, token } = useAuth();
+  const live = useAntreanAdminLive(authHeaders, token);
+
+  return (
+    <div className="queue-page">
+      <div className="page-header">
+        <h1 className="page-title">Antrean Live Hari Ini</h1>
+        <p className="page-subtitle">
+          Pantau panggilan, nama pemesan, kucing, layanan, kode booking, dan jam kunjungan secara real-time.
+        </p>
+      </div>
+
+      <AdminAntreanLiveBoard data={live} />
+    </div>
+  );
+}
+
+function PublicOrCustomerAntreanLiveSection() {
   const live = useAntreanLive();
 
   return (
-    <>
-      <div
-        className="page-header"
-        style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <h1 className="page-title">Antrean Live Hari Ini</h1>
-          <p className="page-subtitle">
-            Pantau nomor yang sedang dilayani di poli medis dan salon grooming. Data diperbarui otomatis
-            setiap 10 detik.
-          </p>
-        </div>
-        <button type="button" className="btn-secondary" onClick={() => void live.reload()}>
-          Muat ulang
-        </button>
+    <div className="queue-page">
+      <div className="page-header">
+        <h1 className="page-title">Antrean Live Hari Ini</h1>
+        <p className="page-subtitle">
+          Pantau panggilan di poli medis dan salon grooming.
+        </p>
       </div>
 
       <AntreanLiveBoard data={live} />
-
-      <p className="page-subtitle" style={{ marginTop: '0.9rem', fontSize: '0.85rem' }} role="status">
-        {live.lastUpdated
-          ? `Terakhir diperbarui pukul ${live.lastUpdated.toLocaleTimeString('id-ID')}`
-          : 'Belum ada data terbaru.'}
-      </p>
-    </>
+    </div>
   );
+}
+
+// Antrean live di dalam portal: Admin melihat detail pemesan & jadwal, pelanggan melihat versi ringkas privat.
+export function AntreanLivePortalPage() {
+  const { user } = useAuth();
+  if (user?.role === 'admin_kasir') {
+    return <AdminAntreanLiveSection />;
+  }
+  return <PublicOrCustomerAntreanLiveSection />;
 }

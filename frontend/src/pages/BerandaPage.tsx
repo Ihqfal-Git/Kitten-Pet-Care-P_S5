@@ -4,7 +4,6 @@ import {
   Activity,
   ArrowRight,
   ArrowUp,
-  Calendar,
   Check,
   Clock,
   MapPin,
@@ -21,7 +20,6 @@ import {
 import { SiteFooter } from '../components/SiteFooter';
 import { useAuth } from '../context/AuthContext';
 import { tanggalLokalHariIni } from '../lib/utils';
-import { useRevealOnScroll } from '../lib/useRevealOnScroll';
 import { SlotItem } from '../types';
 
 const PILAR_LAYANAN = [
@@ -54,8 +52,8 @@ const PILAR_LAYANAN = [
     eyebrow: 'Titip Inap Aman',
     title: 'Penitipan Harian (Pet Boarding)',
     desc: 'Bepergian lebih tenang dengan kandang bersih, jadwal makan teratur, serta pengawasan kesehatan harian langsung oleh dokter hewan.',
-    image: '/scenes/boarding.svg',
-    alt: 'Ilustrasi kucing berwarna krem tidur nyaman di kandang penitipan yang bersih dan hangat',
+    image: '/service-boarding.jpg',
+    alt: 'Kucing oranye putih beristirahat tenang di tempat tidur empuk dalam kandang penitipan kaca dan kayu yang bersih',
     tag: 'Kandang terawasi',
     cta: 'Tanya ketersediaan kandang',
     to: '/layanan',
@@ -66,8 +64,8 @@ const PILAR_LAYANAN = [
     eyebrow: 'Kebutuhan Harian',
     title: 'Pet Shop & Obat Resep',
     desc: 'Pakan, vitamin, dan tebus resep pulang tersedia langsung di meja depan tanpa perlu mencari ke toko lain.',
-    image: '/scenes/shop.svg',
-    alt: 'Ilustrasi rak pet shop berisi pakan, vitamin, mainan kucing, dan kucing krem di samping tas belanja',
+    image: '/service-shop.jpg',
+    alt: 'Kucing oranye putih duduk di meja kayu pet shop klinik bersama tas belanja, pakan, vitamin, dan botol obat resep',
     tag: 'Siap dibawa pulang',
     cta: 'Jelajahi katalog toko',
     to: '/katalog',
@@ -113,7 +111,7 @@ const TESTIMONI = [
     kucing: 'Luna (British Shorthair, 3 Tahun)',
     ulasan:
       'Titip inap 4 hari saat keluar kota sangat tenang karena dikabari kondisi makannya dan diawasi dokter.',
-    avatar: '/cats/cat-6-slide.png',
+    avatar: '/cats/cat-3-walk.png',
   },
 ];
 
@@ -151,14 +149,12 @@ export function BerandaPage() {
   const [selectedTanggal, setSelectedTanggal] = useState(() => tanggalLokalHariIni());
   const [slotHasil, setSlotHasil] = useState<SlotItem[] | null>(null);
 
-  useRevealOnScroll();
-
   const bookingTo = user
     ? user.role === 'pelanggan'
       ? '/pelanggan/reservasi'
       : '/admin/dashboard'
     : '/login';
-  const bookingLabel = user ? 'Buka Portal Saya' : 'Booking Jadwal Online';
+  const bookingLabel = user ? 'Buka Portal Saya' : 'Booking Jadwal';
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 320);
@@ -215,7 +211,6 @@ export function BerandaPage() {
         <div className="section-inner quick-bar-wrap">
           <div className="quick-bar">
             <form className="quick-bar-search" onSubmit={handleCekKuota}>
-              <Calendar size={18} color="#C2185B" aria-hidden="true" />
               <input
                 type="date"
                 aria-label="Pilih tanggal cek kuota"
@@ -227,7 +222,7 @@ export function BerandaPage() {
                 style={{
                   border: '1px solid #fbcfe8',
                   borderRadius: 6,
-                  padding: '0.45rem 0.6rem',
+                  padding: '0.45rem 0.65rem',
                   fontSize: '0.88rem',
                   background: '#ffffff',
                   flex: 1,
@@ -255,7 +250,7 @@ export function BerandaPage() {
 
           {slotHasil && (
             <div
-              className="card"
+              className="card motion-pop-in"
               role="status"
               style={{
                 marginTop: '0.75rem',
@@ -269,7 +264,10 @@ export function BerandaPage() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
                 <strong style={{ fontSize: '0.88rem' }}>Kuota {selectedTanggal}:</strong>
                 {slotHasil.slice(0, 4).map((s) => (
-                  <span key={s.id_slot} className={`badge ${s.sisa_kuota > 0 ? 'badge-success' : 'badge-danger'}`}>
+                  <span
+                    key={`${s.id_slot}-${s.jam_mulai}`}
+                    className={`badge ${s.sisa_kuota > 0 ? 'badge-success' : 'badge-danger'}`}
+                  >
                     {s.jam_mulai.slice(0, 5)}-{s.jam_selesai.slice(0, 5)} (Sisa {s.sisa_kuota})
                   </span>
                 ))}
@@ -288,7 +286,7 @@ export function BerandaPage() {
       </div>
 
       {/* 3. Fakta singkat */}
-      <section className="lp-trust" aria-label="Fakta singkat Kitten Pet Care">
+      <section className="lp-trust" aria-label="Fakta singkat Kitten Pet Care" data-reveal>
         <div className="lp-container">
           <ul className="lp-hero__trust">
             <li>
@@ -343,10 +341,18 @@ export function BerandaPage() {
                 />
               </figure>
               <div className="lp-about__year">
-                <strong>2020</strong>
-                <span>Melayani kucing Padang sejak September 2020</span>
+                <img
+                  src="/cats/cat-1-curl.png"
+                  alt=""
+                  aria-hidden="true"
+                  width={196}
+                  height={260}
+                  className="lp-about__doodle"
+                  loading="lazy"
+                />
+                <strong>Sejak 2020</strong>
+                <span>Medis, grooming &amp; pet shop dalam satu atap</span>
               </div>
-              <img src="/cats/cat-1-curl.png" alt="" aria-hidden="true" className="lp-about__doodle" loading="lazy" />
             </div>
 
             <div className="lp-about__copy" data-reveal>
@@ -560,7 +566,15 @@ export function BerandaPage() {
               </p>
 
               <div className="lp-faq__help">
-                <img src="/cats/cat-4-hang.png" alt="" aria-hidden="true" className="lp-faq__cat" loading="lazy" />
+                <img
+                  src="/cats/cat-4-hang.png"
+                  alt=""
+                  aria-hidden="true"
+                  width={142}
+                  height={443}
+                  className="lp-faq__cat"
+                  loading="lazy"
+                />
                 <div>
                   <strong>Masih ada pertanyaan?</strong>
                   <p>Tim kami siap membantu lewat WhatsApp.</p>
